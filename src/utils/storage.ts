@@ -1,37 +1,82 @@
-import { WorkoutPlan, WorkoutSession, Exercise, ExerciseSuggestion } from '../types';
-import { DEFAULT_WORKOUT_PLAN } from '../data/defaultPlans';
+import { WorkoutPlan, WorkoutSession, Exercise, ExerciseSuggestion, PlanEnvironment } from '../types';
+import { DEFAULT_WORKOUT_PLAN, GYMPROLUXE_HOME_PLAN, DEFAULT_PLANS_BY_ENV } from '../data/defaultPlans';
 import { extractYouTubeId } from './youtube';
 
-const PLAN_STORAGE_KEY = 'gym_workout_plan_v5';
+const GYM_PLAN_STORAGE_KEY = 'gym_workout_plan_v5';
+const HOME_PLAN_STORAGE_KEY = 'home_workout_plan_v1';
+const ACTIVE_ENV_STORAGE_KEY = 'active_plan_env_v1';
 const SESSIONS_STORAGE_KEY = 'gym_workout_sessions_v1';
 const ACTIVE_SESSION_STORAGE_KEY = 'gym_active_workout_v1';
 const SUGGESTIONS_STORAGE_KEY = 'gym_progression_suggestions_v1';
 
-export function getWorkoutPlan(): WorkoutPlan {
+function getPlanStorageKey(env: PlanEnvironment): string {
+  return env === 'home' ? HOME_PLAN_STORAGE_KEY : GYM_PLAN_STORAGE_KEY;
+}
+
+export function getActivePlanEnv(): PlanEnvironment {
   try {
-    const data = localStorage.getItem(PLAN_STORAGE_KEY);
+    const val = localStorage.getItem(ACTIVE_ENV_STORAGE_KEY);
+    if (val === 'home' || val === 'gym') {
+      return val;
+    }
+  } catch (err) {
+    console.error('Error reading active plan environment:', err);
+  }
+  return 'gym';
+}
+
+export function setActivePlanEnv(env: PlanEnvironment): void {
+  try {
+    localStorage.setItem(ACTIVE_ENV_STORAGE_KEY, env);
+  } catch (err) {
+    console.error('Error saving active plan environment:', err);
+  }
+}
+
+export function getPlanByEnv(env: PlanEnvironment): WorkoutPlan {
+  const key = getPlanStorageKey(env);
+  const fallback = env === 'home' ? GYMPROLUXE_HOME_PLAN : DEFAULT_WORKOUT_PLAN;
+  try {
+    const data = localStorage.getItem(key);
     if (data) {
       const parsed = JSON.parse(data) as WorkoutPlan;
       if (parsed && parsed.days && Array.isArray(parsed.days) && parsed.days.length > 0) {
-        return parsed;
+        return {
+          ...parsed,
+          environment: parsed.environment || env,
+          equipment: parsed.equipment || fallback.equipment,
+        };
       }
     }
   } catch (err) {
-    console.error('Error loading workout plan from storage:', err);
+    console.error(`Error loading ${env} workout plan from storage:`, err);
   }
-  
+
   // Save seed default plan
-  saveWorkoutPlan(DEFAULT_WORKOUT_PLAN);
-  return DEFAULT_WORKOUT_PLAN;
+  saveWorkoutPlan(fallback, env);
+  return fallback;
 }
 
-export function saveWorkoutPlan(plan: WorkoutPlan): void {
+export function getAllPlans(): Record<PlanEnvironment, WorkoutPlan> {
+  return {
+    gym: getPlanByEnv('gym'),
+    home: getPlanByEnv('home'),
+  };
+}
+
+export function getWorkoutPlan(env?: PlanEnvironment): WorkoutPlan {
+  return getPlanByEnv(env || getActivePlanEnv());
+}
+
+export function saveWorkoutPlan(plan: WorkoutPlan, env?: PlanEnvironment): void {
   try {
-    const updated = {
+    const targetEnv: PlanEnvironment = env || plan.environment || getActivePlanEnv();
+    const updated: WorkoutPlan = {
       ...plan,
+      environment: targetEnv,
       updatedAt: new Date().toISOString(),
     };
-    localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(updated));
+    localStorage.setItem(getPlanStorageKey(targetEnv), JSON.stringify(updated));
   } catch (err) {
     console.error('Error saving workout plan:', err);
   }
@@ -97,22 +142,46 @@ export function saveActiveSession(session: WorkoutSession | null): void {
   }
 }
 
-export function resetPlanToDefault(): WorkoutPlan {
-  saveWorkoutPlan(DEFAULT_WORKOUT_PLAN);
-  return DEFAULT_WORKOUT_PLAN;
+export function resetPlanToDefault(env?: PlanEnvironment): WorkoutPlan {
+  const targetEnv = env || getActivePlanEnv();
+  const preset = DEFAULT_PLANS_BY_ENV[targetEnv];
+  saveWorkoutPlan(preset, targetEnv);
+  return preset;
 }
 
 export function exportBackupJSON(): string {
-  const plan = getWorkoutPlan();
+  const activeEnv = getActivePlanEnv();
+  const plans = getAllPlans();
   const sessions = getWorkoutSessions();
-  return JSON.stringify({ version: 1, plan, sessions }, null, 2);
+  return JSON.stringify(
+    {
+      version: 2,
+      activeEnv,
+      plan: plans[activeEnv],
+      plans,
+      sessions,
+    },
+    null,
+    2
+  );
 }
 
 export function importBackupJSON(jsonStr: string): boolean {
   try {
     const data = JSON.parse(jsonStr);
-    if (data.plan && data.plan.days) {
-      saveWorkoutPlan(data.plan);
+    if (data.plans) {
+      if (data.plans.gym && data.plans.gym.days) {
+        saveWorkoutPlan(data.plans.gym, 'gym');
+      }
+      if (data.plans.home && data.plans.home.days) {
+        saveWorkoutPlan(data.plans.home, 'home');
+      }
+    } else if (data.plan && data.plan.days) {
+      const env: PlanEnvironment = data.plan.environment === 'home' ? 'home' : 'gym';
+      saveWorkoutPlan(data.plan, env);
+    }
+    if (data.activeEnv === 'home' || data.activeEnv === 'gym') {
+      setActivePlanEnv(data.activeEnv);
     }
     if (Array.isArray(data.sessions)) {
       localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(data.sessions));
@@ -147,7 +216,11 @@ function parseCSVLine(line: string): string[] {
  * Parses Google Sheets exported CSV text into a structured WorkoutPlan
  * Standard expected CSV columns: Day, Exercise Name, Category, Sets, Reps, Weight, Unit, YouTube Link, Notes
  */
-export function parseCSVToPlan(csvText: string, planTitle: string = 'Imported Gym Plan'): WorkoutPlan | null {
+export function parseCSVToPlan(
+  csvText: string,
+  planTitle: string = 'Imported Gym Plan',
+  environment: PlanEnvironment = 'gym'
+): WorkoutPlan | null {
   try {
     const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
     if (lines.length === 0) return null;
@@ -175,6 +248,7 @@ export function parseCSVToPlan(csvText: string, planTitle: string = 'Imported Gy
       const weightUnit = (cleaned[6]?.toLowerCase() === 'lbs' ? 'lbs' : 'kg');
       const youtubeUrl = cleaned[7] || '';
       const notes = cleaned[8] || '';
+      const equipmentSetup = cleaned[9] || undefined;
 
       const ex: Exercise = {
         id: `imp-ex-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -187,6 +261,7 @@ export function parseCSVToPlan(csvText: string, planTitle: string = 'Imported Gy
         youtubeUrl,
         youtubeVideoId: extractYouTubeId(youtubeUrl),
         notes,
+        equipmentSetup,
       };
 
       if (!daysMap.has(dayName)) {
@@ -205,9 +280,11 @@ export function parseCSVToPlan(csvText: string, planTitle: string = 'Imported Gy
     }));
 
     return {
-      id: `imported-plan-${Date.now()}`,
+      id: `imported-plan-${environment}-${Date.now()}`,
       title: planTitle,
       description: 'Workout plan imported strictly from spreadsheet / CSV source.',
+      environment,
+      equipment: environment === 'home' ? 'Gymproluxe All-In-One Portable Gym' : 'Commercial Gym',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       days,
@@ -278,7 +355,7 @@ export function replaceExerciseInPlan(
     updatedAt: new Date().toISOString(),
   };
 
-  saveWorkoutPlan(updatedPlan);
+  saveWorkoutPlan(updatedPlan, updatedPlan.environment);
   return updatedPlan;
 }
 
@@ -291,13 +368,14 @@ export function acceptProgressionSuggestion(
 ): { updatedPlan: WorkoutPlan; suggestion: ExerciseSuggestion | null } {
   const suggestions = getProgressionSuggestions();
   const sugIdx = suggestions.findIndex((s) => s.id === suggestionId);
-  const currentPlan = getWorkoutPlan();
 
   if (sugIdx < 0) {
-    return { updatedPlan: currentPlan, suggestion: null };
+    return { updatedPlan: getWorkoutPlan(), suggestion: null };
   }
 
   const sug = suggestions[sugIdx];
+  const targetEnv: PlanEnvironment = sug.planEnvironment || getActivePlanEnv();
+  const currentPlan = getPlanByEnv(targetEnv);
   const replaceTargetId = customReplaceExerciseId || sug.replacesExerciseId;
 
   // Find the exercise being replaced to save as a backup for undo
@@ -351,13 +429,14 @@ export function undoProgressionSuggestion(
 ): { updatedPlan: WorkoutPlan; suggestion: ExerciseSuggestion | null } {
   const suggestions = getProgressionSuggestions();
   const sugIdx = suggestions.findIndex((s) => s.id === suggestionId);
-  const currentPlan = getWorkoutPlan();
 
   if (sugIdx < 0) {
-    return { updatedPlan: currentPlan, suggestion: null };
+    return { updatedPlan: getWorkoutPlan(), suggestion: null };
   }
 
   const sug = suggestions[sugIdx];
+  const targetEnv: PlanEnvironment = sug.planEnvironment || getActivePlanEnv();
+  const currentPlan = getPlanByEnv(targetEnv);
   let updatedPlan = currentPlan;
 
   if (sug.status === 'accepted' && sug.replacedExerciseBackup) {

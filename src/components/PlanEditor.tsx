@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Plus, 
   Trash2, 
@@ -15,9 +15,11 @@ import {
   Check,
   X,
   Dumbbell,
+  Home,
   Zap
 } from 'lucide-react';
-import { WorkoutPlan, WorkoutDay, Exercise, MuscleCategory, WeightUnit, ExerciseSuggestion, WorkoutSession } from '../types';
+import { WorkoutPlan, WorkoutDay, Exercise, MuscleCategory, WeightUnit, ExerciseSuggestion, WorkoutSession, PlanEnvironment } from '../types';
+import { GYMPROLUXE_RESISTANCE_GUIDE } from '../data/defaultPlans';
 import { extractYouTubeId, getYouTubeWatchUrl } from '../utils/youtube';
 import { parseCSVToPlan, saveWorkoutPlan, resetPlanToDefault, getProgressionSuggestions, saveProgressionSuggestions } from '../utils/storage';
 import { generateProgressionSuggestions } from '../utils/progressionEngine';
@@ -25,12 +27,24 @@ import { ProgressionModal } from './ProgressionModal';
 
 interface PlanEditorProps {
   plan: WorkoutPlan;
+  activeEnv: PlanEnvironment;
+  onSwitchEnv: (env: PlanEnvironment) => void;
   onPlanUpdated: (updatedPlan: WorkoutPlan) => void;
   onOpenVideo: (exercise: Exercise) => void;
 }
 
+const HOME_SETUP_PRESETS = [
+  'Bar + Belt Tubes',
+  'HIIT Bands + Bar',
+  'Door Anchor + HIIT Bands + Handles',
+  'Belt + Handles',
+  'Door Anchor + Leg Straps + HIIT Band',
+];
+
 export const PlanEditor: React.FC<PlanEditorProps> = ({
   plan,
+  activeEnv,
+  onSwitchEnv,
   onPlanUpdated,
   onOpenVideo,
 }) => {
@@ -38,6 +52,16 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
   const [editingDayId, setEditingDayId] = useState<string>(plan.days[0]?.id || '');
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
   const [isNewExercise, setIsNewExercise] = useState(false);
+
+  const isHome = activeEnv === 'home';
+
+  // Keep editingDayId valid when switching between Gym and Home plans
+  useEffect(() => {
+    const exists = plan.days.some((d) => d.id === editingDayId);
+    if (!exists && plan.days[0]) {
+      setEditingDayId(plan.days[0].id);
+    }
+  }, [plan, editingDayId]);
   
   // Progression Modal state
   const [showProgressionModal, setShowProgressionModal] = useState(false);
@@ -51,7 +75,7 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
 
   // CSV Import State
   const [csvText, setCsvText] = useState('');
-  const [csvPlanTitle, setCsvPlanTitle] = useState('My Custom Gym Plan');
+  const [csvPlanTitle, setCsvPlanTitle] = useState(isHome ? 'My Custom Home Band Plan' : 'My Custom Gym Plan');
 
   // Currently selected day object
   const currentDay = plan.days.find((d) => d.id === editingDayId) || plan.days[0];
@@ -64,12 +88,13 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
       category: 'Chest',
       targetSets: 3,
       targetReps: '10 - 12',
-      targetWeight: 0,
+      targetWeight: isHome ? 20 : 0,
       weightUnit: 'kg',
       youtubeUrl: '',
       youtubeVideoId: '',
       notes: '',
       restSeconds: 60,
+      equipmentSetup: isHome ? 'Bar + Belt Tubes' : undefined,
     });
     setIsNewExercise(true);
   };
@@ -222,13 +247,13 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
   // Process CSV Import
   const handleImportCSV = () => {
     if (!csvText.trim()) return;
-    const importedPlan = parseCSVToPlan(csvText, csvPlanTitle);
+    const importedPlan = parseCSVToPlan(csvText, csvPlanTitle, activeEnv);
     if (importedPlan) {
-      saveWorkoutPlan(importedPlan);
+      saveWorkoutPlan(importedPlan, activeEnv);
       onPlanUpdated(importedPlan);
       setEditingDayId(importedPlan.days[0]?.id || '');
       setActiveTab('editor');
-      alert('Workout plan imported successfully from CSV!');
+      alert(`${isHome ? 'Home (Gymproluxe)' : 'Gym'} workout plan imported successfully from CSV!`);
     } else {
       alert('Could not parse CSV data. Please check formatting.');
     }
@@ -239,6 +264,8 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
     const pseudoSession: WorkoutSession = {
       id: `plan-prog-${Date.now()}`,
       planId: plan.id,
+      planTitle: plan.title,
+      environment: plan.environment || activeEnv,
       dayId: targetDay.id,
       dayName: targetDay.name,
       startTime: new Date().toISOString(),
@@ -262,39 +289,84 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
   return (
     <div className="space-y-5 pb-12 text-slate-900">
       {/* Top Banner & Sub-Tabs */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm text-slate-900 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2 tracking-tight">
-            <Calendar className="w-5 h-5 text-indigo-600" /> Plan & Exercise Manager
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Customize workout routines, add exercises, update target reps/weight, or set custom YouTube video form links.
-          </p>
+      <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm text-slate-900 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2 tracking-tight">
+                <Calendar className={`w-5 h-5 ${isHome ? 'text-teal-600' : 'text-indigo-600'}`} /> Plan &amp; Exercise Manager
+              </h2>
+              <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded border ${
+                isHome
+                  ? 'bg-teal-50 text-teal-700 border-teal-200'
+                  : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+              }`}>
+                {isHome ? 'Editing: Gymproluxe All-In-One Home Plan' : 'Editing: Commercial Gym Plan'}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isHome
+                ? 'Customize your Gymproluxe All-In-One home routines, attachment setups, target resistance mass (kg/lbs), and YouTube guides.'
+                : 'Customize workout routines, add exercises, update target reps/weight, or set custom YouTube video form links.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Quick Plan Switch */}
+            <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
+              <button
+                onClick={() => onSwitchEnv('gym')}
+                className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
+                  activeEnv === 'gym' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Dumbbell className="w-3.5 h-3.5" /> Gym
+              </button>
+              <button
+                onClick={() => onSwitchEnv('home')}
+                className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
+                  activeEnv === 'home' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Home className="w-3.5 h-3.5" /> Home
+              </button>
+            </div>
+
+            {/* Sub Navigation */}
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
+              <button
+                onClick={() => setActiveTab('editor')}
+                className={`px-3 py-1 rounded text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  activeTab === 'editor'
+                    ? isHome
+                      ? 'bg-teal-600 text-white shadow-sm'
+                      : 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Dumbbell className="w-3.5 h-3.5" /> Visual Editor
+              </button>
+              <button
+                onClick={() => setActiveTab('csv')}
+                className={`px-3 py-1 rounded text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  activeTab === 'csv'
+                    ? isHome
+                      ? 'bg-teal-600 text-white shadow-sm'
+                      : 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" /> CSV Import
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Sub Navigation */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
-          <button
-            onClick={() => setActiveTab('editor')}
-            className={`px-3 py-1.5 rounded text-xs font-bold transition-all flex items-center gap-1.5 ${
-              activeTab === 'editor'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Dumbbell className="w-3.5 h-3.5" /> Visual Plan Editor
-          </button>
-          <button
-            onClick={() => setActiveTab('csv')}
-            className={`px-3 py-1.5 rounded text-xs font-bold transition-all flex items-center gap-1.5 ${
-              activeTab === 'csv'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> Google Sheet / CSV Import
-          </button>
-        </div>
+        {isHome && (
+          <div className="px-3.5 py-2 bg-teal-50/70 border border-teal-200 rounded-lg text-[11px] text-teal-900 flex flex-wrap items-center justify-between gap-2">
+            <span><strong>Gymproluxe All-In-One Kit:</strong> {GYMPROLUXE_RESISTANCE_GUIDE.summary}</span>
+          </div>
+        )}
       </div>
 
       {activeTab === 'editor' ? (
@@ -410,6 +482,11 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
                               <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
                                 {ex.category}
                               </span>
+                              {ex.equipmentSetup && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                                  {ex.equipmentSetup}
+                                </span>
+                              )}
                             </div>
                             <div className="text-xs text-slate-500 font-medium mt-0.5 flex items-center gap-3">
                               <span>Target: <strong className="text-slate-800">{ex.targetSets} sets × {ex.targetReps} reps</strong></span>
@@ -637,6 +714,37 @@ Day 2, Decline leg press, Legs, 4, 10-12, 100, kg, https://www.youtube.com/watch
                     <option value="lbs">lbs</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
+                  Equipment / Attachment Setup (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={editingExercise.equipmentSetup || ''}
+                  onChange={(e) => setEditingExercise({ ...editingExercise, equipmentSetup: e.target.value || undefined })}
+                  placeholder={isHome ? 'e.g. Bar + Belt Tubes, Door Anchor + HIIT Bands + Handles' : 'e.g. Barbell, Cable Machine, Dumbbells'}
+                  className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-medium"
+                />
+                {isHome && (
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {HOME_SETUP_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setEditingExercise({ ...editingExercise, equipmentSetup: preset })}
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded border transition-colors ${
+                          editingExercise.equipmentSetup === preset
+                            ? 'bg-teal-600 text-white border-teal-600'
+                            : 'bg-teal-50/70 text-teal-800 border-teal-200 hover:bg-teal-100'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>

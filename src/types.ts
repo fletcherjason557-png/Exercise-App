@@ -11,6 +11,8 @@ export type MuscleCategory =
 
 export type WeightUnit = 'kg' | 'lbs';
 
+export type PlanEnvironment = 'gym' | 'home';
+
 export interface Exercise {
   id: string;
   name: string;
@@ -23,6 +25,7 @@ export interface Exercise {
   youtubeVideoId: string;
   notes?: string;
   restSeconds?: number;
+  equipmentSetup?: string; // e.g. "Bar + Belt Tubes", "Door Anchor + HIIT Bands"
 }
 
 export interface WorkoutDay {
@@ -36,6 +39,8 @@ export interface WorkoutPlan {
   id: string;
   title: string;
   description: string;
+  environment?: PlanEnvironment;
+  equipment?: string;
   days: WorkoutDay[];
   createdAt: string;
   updatedAt: string;
@@ -67,6 +72,8 @@ export interface ExerciseSessionLog {
 export interface WorkoutSession {
   id: string;
   planId: string;
+  planTitle?: string;
+  environment?: PlanEnvironment;
   dayId: string;
   dayName: string;
   startTime: string; // ISO string
@@ -117,6 +124,7 @@ export type ProgressionType = 'strength' | 'stamina';
 export interface ExerciseSuggestion {
   id: string;
   type: ProgressionType;
+  planEnvironment?: PlanEnvironment;
   title: string;
   rationale: string;
   targetDayId: string;

@@ -13,33 +13,54 @@ import {
   Calendar,
   Sparkles,
   Zap,
-  Dumbbell
+  Dumbbell,
+  Home
 } from 'lucide-react';
-import { WorkoutSession, WorkoutPlan, Exercise, ExerciseSuggestion, isNoWeightExercise, isTimedCardioExercise, formatSetDuration } from '../types';
+import { WorkoutSession, WorkoutPlan, Exercise, ExerciseSuggestion, PlanEnvironment, isNoWeightExercise, isTimedCardioExercise, formatSetDuration } from '../types';
 import { getWorkoutSessions, deleteWorkoutSession, getProgressionSuggestions, saveProgressionSuggestions } from '../utils/storage';
 import { generateProgressionSuggestions } from '../utils/progressionEngine';
 import { ProgressionModal } from './ProgressionModal';
 
 interface HistoryLogProps {
   plan: WorkoutPlan;
+  allPlans: Record<PlanEnvironment, WorkoutPlan>;
   onPlanUpdated?: (updatedPlan: WorkoutPlan) => void;
   onOpenVideo: (exercise: Exercise) => void;
   onDataChanged: () => void;
 }
 
+function resolveSessionEnv(session: WorkoutSession): PlanEnvironment {
+  if (session.environment === 'home' || session.environment === 'gym') {
+    return session.environment;
+  }
+  if (session.planId.includes('home') || session.planId.includes('gymproluxe')) {
+    return 'home';
+  }
+  return 'gym';
+}
+
 export const HistoryLog: React.FC<HistoryLogProps> = ({
   plan,
+  allPlans,
   onPlanUpdated,
   onOpenVideo,
   onDataChanged,
 }) => {
-  const sessions = getWorkoutSessions();
+  const allSessions = getWorkoutSessions();
+  const [envFilter, setEnvFilter] = useState<'all' | PlanEnvironment>('all');
+
+  const sessions = allSessions.filter((s) => {
+    if (envFilter === 'all') return true;
+    return resolveSessionEnv(s) === envFilter;
+  });
+
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(
-    sessions[0]?.id || null
+    allSessions[0]?.id || null
   );
 
   const [showProgressionModal, setShowProgressionModal] = useState(false);
   const [modalSuggestions, setModalSuggestions] = useState<ExerciseSuggestion[]>([]);
+  const [modalPlan, setModalPlan] = useState<WorkoutPlan>(plan);
   const [modalSessionStats, setModalSessionStats] = useState<{
     dayName: string;
     durationFormatted: string;
@@ -49,10 +70,13 @@ export const HistoryLog: React.FC<HistoryLogProps> = ({
   } | null>(null);
 
   const handleOpenSessionProgressions = (session: WorkoutSession) => {
-    // Generate fresh progressive suggestions for this session
-    const suggestions = generateProgressionSuggestions(session, plan);
+    const sessionEnv = resolveSessionEnv(session);
+    const matchingPlan = allPlans[sessionEnv] || plan;
+    // Generate fresh progressive suggestions for this session against its matching plan
+    const suggestions = generateProgressionSuggestions(session, matchingPlan);
     saveProgressionSuggestions(suggestions);
     setModalSuggestions(suggestions);
+    setModalPlan(matchingPlan);
 
     const totalVol = session.exerciseLogs.reduce((acc, l) => acc + l.totalVolume, 0);
     const completedCount = session.exerciseLogs.filter((l) => l.status === 'completed').length;
@@ -79,6 +103,8 @@ export const HistoryLog: React.FC<HistoryLogProps> = ({
     return `${mins}m ${s}s`;
   };
 
+  const allExercisesFlat = [...allPlans.gym.days, ...allPlans.home.days].flatMap((d) => d.exercises);
+
   return (
     <div className="space-y-5 pb-12 text-slate-900">
       <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -87,11 +113,37 @@ export const HistoryLog: React.FC<HistoryLogProps> = ({
             <History className="w-5 h-5 text-indigo-600" /> Workout History Log
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Review your past gym sessions, set logs, total volume, and stated exercise completion notes.
+            Review your past Gym and Home (Gymproluxe) sessions, set logs, total volume, and stated exercise completion notes.
           </p>
         </div>
-        <div className="text-xs text-slate-700 font-bold bg-slate-50 px-3 py-1.5 rounded border border-slate-200 self-start sm:self-auto">
-          {sessions.length} Recorded Sessions
+
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+            <button
+              onClick={() => setEnvFilter('all')}
+              className={`px-2.5 py-1 rounded text-xs font-bold transition-all ${
+                envFilter === 'all' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              All ({allSessions.length})
+            </button>
+            <button
+              onClick={() => setEnvFilter('gym')}
+              className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
+                envFilter === 'gym' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Dumbbell className="w-3 h-3" /> Gym
+            </button>
+            <button
+              onClick={() => setEnvFilter('home')}
+              className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
+                envFilter === 'home' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Home className="w-3 h-3" /> Home
+            </button>
+          </div>
         </div>
       </div>
 
@@ -100,13 +152,17 @@ export const HistoryLog: React.FC<HistoryLogProps> = ({
           <Calendar className="w-8 h-8 text-slate-400 mx-auto mb-2" />
           <h3 className="text-sm font-bold text-slate-800">No Workout History Found</h3>
           <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-            You haven't completed any workout sessions yet. Launch a session in the Workout tab to start logging your progress.
+            {allSessions.length === 0
+              ? 'You haven\'t completed any workout sessions yet. Launch a session in the Workout tab to start logging your progress.'
+              : `No ${envFilter === 'home' ? 'Home (Gymproluxe)' : 'Gym'} sessions recorded yet. Switch the filter above or start a workout.`}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {sessions.map((session) => {
             const isExpanded = expandedSessionId === session.id;
+            const sessionEnv = resolveSessionEnv(session);
+            const isHomeSession = sessionEnv === 'home';
             const dateFormatted = new Date(session.startTime).toLocaleDateString(undefined, {
               weekday: 'short',
               year: 'numeric',
@@ -133,6 +189,14 @@ export const HistoryLog: React.FC<HistoryLogProps> = ({
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-sm font-bold text-slate-900">{session.dayName}</h3>
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border ${
+                        isHomeSession
+                          ? 'bg-teal-50 text-teal-700 border-teal-200'
+                          : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      }`}>
+                        {isHomeSession ? <Home className="w-3 h-3" /> : <Dumbbell className="w-3 h-3" />}
+                        {isHomeSession ? 'Home · Gymproluxe' : 'Gym'}
+                      </span>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {completedCount}/{totalEx} Completed
                       </span>
@@ -179,26 +243,26 @@ export const HistoryLog: React.FC<HistoryLogProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-gradient-to-r from-indigo-50/80 to-purple-50/80 rounded-lg border border-indigo-200">
                       <div>
                         <div className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-indigo-600" /> Progressive Strength & Stamina Plan
+                          <Sparkles className="w-3.5 h-3.5 text-indigo-600" /> Progressive Strength &amp; Stamina Plan
                         </div>
                         <p className="text-[11px] text-indigo-700 mt-0.5">
-                          Review targeted exercises to build strength and stamina, accept & replace routine activities, or decline.
+                          Review targeted {isHomeSession ? 'Gymproluxe ' : ''}exercises to build strength and stamina, accept &amp; replace routine activities, or decline.
                         </p>
                       </div>
                       <button
                         onClick={() => handleOpenSessionProgressions(session)}
                         className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5"
                       >
-                        <Zap className="w-3.5 h-3.5 text-amber-300" /> Progressions & Videos
+                        <Zap className="w-3.5 h-3.5 text-amber-300" /> Progressions &amp; Videos
                       </button>
                     </div>
 
                     <div className="space-y-3">
                       {session.exerciseLogs.map((log) => {
-                        // Find matching exercise for video trigger
-                        const exDef = plan.days
-                          .flatMap((d) => d.exercises)
-                          .find((e) => e.id === log.exerciseId) || {
+                        // Find matching exercise across both Gym and Home plans for video trigger
+                        const exDef = allExercisesFlat.find(
+                          (e) => e.id === log.exerciseId || e.name.toLowerCase() === log.exerciseName.toLowerCase()
+                        ) || {
                           id: log.exerciseId,
                           name: log.exerciseName,
                           category: log.category,
@@ -216,11 +280,16 @@ export const HistoryLog: React.FC<HistoryLogProps> = ({
                             className="p-3 bg-slate-50/70 border border-slate-200 rounded space-y-2.5"
                           >
                             <div className="flex items-center justify-between flex-wrap gap-2">
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
                                 <h4 className="font-bold text-slate-900 text-xs sm:text-sm">{log.exerciseName}</h4>
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200">
                                   {log.category}
                                 </span>
+                                {exDef.equipmentSetup && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                                    {exDef.equipmentSetup}
+                                  </span>
+                                )}
                               </div>
 
                               {/* Status Badge */}
@@ -323,11 +392,12 @@ export const HistoryLog: React.FC<HistoryLogProps> = ({
           onDataChanged();
         }}
         suggestions={modalSuggestions}
-        plan={plan}
+        plan={modalPlan}
         onPlanUpdated={(updated) => {
           if (onPlanUpdated) {
             onPlanUpdated(updated);
           }
+          setModalPlan(updated);
           setModalSuggestions(getProgressionSuggestions());
           onDataChanged();
         }}

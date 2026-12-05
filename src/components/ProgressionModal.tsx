@@ -358,11 +358,18 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
                       </div>
 
                       <div className="bg-white p-3 rounded border border-slate-200 space-y-2">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                           <span className="text-xs font-bold text-slate-900">{sug.newExercise.name}</span>
-                          <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                            {sug.newExercise.category}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {sug.newExercise.equipmentSetup && (
+                              <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                                {sug.newExercise.equipmentSetup}
+                              </span>
+                            )}
+                            <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                              {sug.newExercise.category}
+                            </span>
+                          </div>
                         </div>
 
                         {/* Prescribed Sets, Reps, Load, Rest */}

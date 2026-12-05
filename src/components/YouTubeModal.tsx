@@ -27,11 +27,16 @@ export const YouTubeModal: React.FC<YouTubeModalProps> = ({ exercise, onClose })
               <Play className="w-4 h-4 fill-current" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 flex-wrap">
                 {exercise.name}
                 <span className="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold border border-slate-200">
                   {exercise.category}
                 </span>
+                {exercise.equipmentSetup && (
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-bold border border-teal-200">
+                    {exercise.equipmentSetup}
+                  </span>
+                )}
               </h2>
               <p className="text-[11px] text-slate-500">
                 Target: {exercise.targetSets} sets × {exercise.targetReps} {exercise.targetWeight && !isNoWeightExercise(exercise.name) ? `@ ${exercise.targetWeight} ${exercise.weightUnit}` : ''}

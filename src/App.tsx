@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { WorkoutPlan, Exercise } from './types';
-import { getWorkoutPlan, getActiveSession } from './utils/storage';
+import { WorkoutPlan, Exercise, PlanEnvironment } from './types';
+import {
+  getAllPlans,
+  getActivePlanEnv,
+  setActivePlanEnv,
+  getActiveSession,
+} from './utils/storage';
 import { Header, TabType } from './components/Header';
 import { ActiveWorkout } from './components/ActiveWorkout';
 import { PlanEditor } from './components/PlanEditor';
@@ -9,10 +14,13 @@ import { HistoryLog } from './components/HistoryLog';
 import { YouTubeModal } from './components/YouTubeModal';
 
 export default function App() {
-  const [plan, setPlan] = useState<WorkoutPlan>(getWorkoutPlan());
+  const [activeEnv, setActiveEnv] = useState<PlanEnvironment>(() => getActivePlanEnv());
+  const [allPlans, setAllPlans] = useState<Record<PlanEnvironment, WorkoutPlan>>(() => getAllPlans());
   const [activeTab, setActiveTab] = useState<TabType>('active');
   const [videoModalExercise, setVideoModalExercise] = useState<Exercise | null>(null);
   const [hasActiveSession, setHasActiveSession] = useState<boolean>(false);
+
+  const plan = allPlans[activeEnv];
 
   // Check for active session status
   const refreshActiveSessionStatus = () => {
@@ -25,9 +33,23 @@ export default function App() {
   }, [activeTab]);
 
   const handleRefreshData = () => {
-    const reloaded = getWorkoutPlan();
-    setPlan(reloaded);
+    const env = getActivePlanEnv();
+    setActiveEnv(env);
+    setAllPlans(getAllPlans());
     refreshActiveSessionStatus();
+  };
+
+  const handleSwitchEnv = (nextEnv: PlanEnvironment) => {
+    setActivePlanEnv(nextEnv);
+    setActiveEnv(nextEnv);
+  };
+
+  const handlePlanUpdated = (updated: WorkoutPlan) => {
+    const targetEnv: PlanEnvironment = updated.environment || activeEnv;
+    setAllPlans((prev) => ({
+      ...prev,
+      [targetEnv]: updated,
+    }));
   };
 
   return (
@@ -36,6 +58,8 @@ export default function App() {
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        activeEnv={activeEnv}
+        onSwitchEnv={handleSwitchEnv}
         hasActiveSession={hasActiveSession}
         onRefreshData={handleRefreshData}
       />
@@ -45,7 +69,10 @@ export default function App() {
         {activeTab === 'active' && (
           <ActiveWorkout
             plan={plan}
-            onPlanUpdated={(updated) => setPlan(updated)}
+            allPlans={allPlans}
+            activeEnv={activeEnv}
+            onSwitchEnv={handleSwitchEnv}
+            onPlanUpdated={handlePlanUpdated}
             onOpenVideo={(ex) => setVideoModalExercise(ex)}
             onWorkoutFinished={() => {
               refreshActiveSessionStatus();
@@ -57,17 +84,20 @@ export default function App() {
         {activeTab === 'plan' && (
           <PlanEditor
             plan={plan}
-            onPlanUpdated={(updated) => setPlan(updated)}
+            activeEnv={activeEnv}
+            onSwitchEnv={handleSwitchEnv}
+            onPlanUpdated={handlePlanUpdated}
             onOpenVideo={(ex) => setVideoModalExercise(ex)}
           />
         )}
 
-        {activeTab === 'analytics' && <Analytics plan={plan} />}
+        {activeTab === 'analytics' && <Analytics plan={plan} allPlans={allPlans} />}
 
         {activeTab === 'history' && (
           <HistoryLog
             plan={plan}
-            onPlanUpdated={(updated) => setPlan(updated)}
+            allPlans={allPlans}
+            onPlanUpdated={handlePlanUpdated}
             onOpenVideo={(ex) => setVideoModalExercise(ex)}
             onDataChanged={handleRefreshData}
           />
@@ -82,7 +112,7 @@ export default function App() {
 
       {/* Clean High Density Footer */}
       <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500 font-medium">
-        <p>IronLog Pro &bull; High Density Workout Tracker with YouTube Video Guides & Mandatory Logs</p>
+        <p>IronLog Pro &bull; Gym &amp; Gymproluxe All-In-One Home Workout Tracker with Video Guides &amp; Mandatory Logs</p>
       </footer>
     </div>
   );

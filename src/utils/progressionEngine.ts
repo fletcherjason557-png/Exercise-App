@@ -1,10 +1,12 @@
-import { Exercise, WorkoutSession, WorkoutPlan, ExerciseSuggestion, ProgressionType, WeightUnit } from '../types';
+import { Exercise, WorkoutSession, WorkoutPlan, ExerciseSuggestion, ProgressionType, WeightUnit, PlanEnvironment } from '../types';
 import { extractYouTubeId } from './youtube';
 
 export interface ProgressionTemplate {
   name: string;
   category: Exercise['category'];
   type: ProgressionType;
+  environment?: PlanEnvironment;
+  equipmentSetup?: string;
   title: string;
   rationale: string;
   targetSets: number;
@@ -329,6 +331,238 @@ export const PROGRESSION_CATALOG: ProgressionTemplate[] = [
     matchesCategories: ['Cardio'],
     triggersOnKeywords: ['row', 'ski', 'cardio', 'erg'],
   },
+
+  // --- GYMPROLUXE ALL-IN-ONE (HOME) STRENGTH PROGRESSIONS ---
+  {
+    name: 'Weighted Banded Push-Ups (Gymproluxe Belt)',
+    category: 'Chest',
+    type: 'strength',
+    environment: 'home',
+    equipmentSetup: 'Belt + Belt Tubes',
+    title: 'Strength Overload: Weighted Banded Push-Ups',
+    rationale: 'Combines bodyweight push-up biomechanics with accommodating Gymproluxe band tension so lockout becomes maximally challenging for chest and triceps.',
+    targetSets: 4,
+    targetReps: '8 - 12',
+    suggestedWeightOffset: 5,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=tj7kaMBYpF8',
+    youtubeVideoId: 'tj7kaMBYpF8',
+    notes: 'Loop padded belt across upper back and anchor belt handles under palms. Lower chest to floor in 2 seconds and drive explosively to full lockout. Log added band mass in kg.',
+    restSeconds: 75,
+    matchesCategories: ['Chest'],
+    triggersOnKeywords: ['bench', 'chest', 'press', 'fly'],
+  },
+  {
+    name: 'Paused Band & Bar Floor Press',
+    category: 'Chest',
+    type: 'strength',
+    environment: 'home',
+    equipmentSetup: 'Bar + Belt Tubes',
+    title: 'Strength & Control: Paused Band & Bar Floor Press',
+    rationale: 'Eliminates stretch reflex at the bottom of the rep, demanding strict pectoral drive and heavier tube combinations (up to 90kg) with full shoulder stability.',
+    targetSets: 4,
+    targetReps: '8 - 10',
+    suggestedWeightOffset: 10,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=LIxVNFFu40g',
+    youtubeVideoId: 'LIxVNFFu40g',
+    notes: 'Lie flat with padded belt under upper back. Pause 2 full seconds when triceps lightly touch the floor, then press smoothly to lockout.',
+    restSeconds: 75,
+    matchesCategories: ['Chest'],
+    triggersOnKeywords: ['bench', 'press', 'chest'],
+  },
+  {
+    name: 'Single-Arm Door-Anchor Row',
+    category: 'Back',
+    type: 'strength',
+    environment: 'home',
+    equipmentSetup: 'Door Anchor + HIIT Band + Handle',
+    title: 'Unilateral Strength: Single-Arm Door-Anchor Row',
+    rationale: 'Corrects left-right lat strength imbalances while engaging anti-rotation core stabilizers and allowing deeper scapular retraction than bilateral rows.',
+    targetSets: 3,
+    targetReps: '10 - 12 e/arm',
+    suggestedWeightOffset: 5,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=HENexYSLCMs',
+    youtubeVideoId: 'HENexYSLCMs',
+    notes: 'Anchor HIIT band at mid-torso height with one Ultra Grip Handle. Step back to remove slack, pull elbow cleanly past hip, and pause 1 second at peak squeeze.',
+    restSeconds: 60,
+    matchesCategories: ['Back'],
+    triggersOnKeywords: ['row', 'lat', 'pulldown', 'back'],
+  },
+  {
+    name: 'Door-Anchor Face Pulls (Upper Back & Rear Delts)',
+    category: 'Back',
+    type: 'strength',
+    environment: 'home',
+    equipmentSetup: 'Door Anchor + HIIT Band + Handles',
+    title: 'Postural Strength: Door-Anchor Face Pulls',
+    rationale: 'Builds rear deltoid and rhomboid thickness while reinforcing healthy shoulder external rotation to balance heavy chest pressing.',
+    targetSets: 3,
+    targetReps: '12 - 15',
+    suggestedWeightOffset: 0,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=HENexYSLCMs',
+    youtubeVideoId: 'HENexYSLCMs',
+    notes: 'Anchor band at forehead height. Pull handles toward ears while rotating knuckles backward and flaring elbows high. Hold contraction for 1 second.',
+    restSeconds: 60,
+    matchesCategories: ['Back', 'Shoulders'],
+    triggersOnKeywords: ['row', 'pulldown', 'upright', 'shoulder'],
+  },
+  {
+    name: 'Staggered-Stance Banded RDL',
+    category: 'Legs',
+    type: 'strength',
+    environment: 'home',
+    equipmentSetup: 'Belt + Handles',
+    title: 'Posterior Chain Overload: Staggered-Stance RDL',
+    rationale: 'Shifts 80% of the band load onto the front hamstring and glute for intense unilateral hypertrophy without needing extra bands.',
+    targetSets: 3,
+    targetReps: '10 - 12 e/leg',
+    suggestedWeightOffset: 5,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=WXmIrQCJlvY',
+    youtubeVideoId: 'WXmIrQCJlvY',
+    notes: 'Stand on the belt with your working foot while placing the rear toes back as a kickstand. Hinge straight back with a neutral spine and drive hips forward.',
+    restSeconds: 75,
+    matchesCategories: ['Legs'],
+    triggersOnKeywords: ['rdl', 'deadlift', 'hamstring', 'kickback', 'glute'],
+  },
+  {
+    name: 'Bulgarian Split Squat (HIIT Bands + Handles)',
+    category: 'Legs',
+    type: 'strength',
+    environment: 'home',
+    equipmentSetup: 'HIIT Bands + Handles',
+    title: 'Unilateral Quad Strength: Banded Bulgarian Split Squat',
+    rationale: 'Elevating the rear foot maximizes knee flexion and quad stretch while band tension peaks right at the strongest top third of the squat.',
+    targetSets: 3,
+    targetReps: '10 - 12 e/leg',
+    suggestedWeightOffset: 5,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=k6bVh4qgVMM',
+    youtubeVideoId: 'k6bVh4qgVMM',
+    notes: 'Rest rear foot on a sofa or bench with HIIT band anchored under front midfoot. Drop straight down with control and drive smoothly upward.',
+    restSeconds: 75,
+    matchesCategories: ['Legs'],
+    triggersOnKeywords: ['squat', 'lunge', 'split', 'hip thrust'],
+  },
+  {
+    name: 'Overhead Door-Anchor Tricep Extension',
+    category: 'Arms',
+    type: 'strength',
+    environment: 'home',
+    equipmentSetup: 'Door Anchor + HIIT Band + Handles',
+    title: 'Long-Head Strength: Overhead Band Tricep Extension',
+    rationale: 'Places the long head of the triceps under deep overhead stretch, stimulating superior arm growth compared to standard pushdowns alone.',
+    targetSets: 3,
+    targetReps: '10 - 12',
+    suggestedWeightOffset: 5,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=Oz7C1GwEES8',
+    youtubeVideoId: 'Oz7C1GwEES8',
+    notes: 'Face away from the door anchor in a split stance. Keep elbows pointed forward beside ears and extend arms cleanly overhead with a 1-second squeeze.',
+    restSeconds: 60,
+    matchesCategories: ['Arms'],
+    triggersOnKeywords: ['tricep', 'pushdown', 'curl', 'arm'],
+  },
+  {
+    name: 'Door-Anchor Anti-Rotation Pallof Press',
+    category: 'Core',
+    type: 'strength',
+    environment: 'home',
+    equipmentSetup: 'Door Anchor + HIIT Band + Handle',
+    title: 'Deep Core Strength: Banded Pallof Press',
+    rationale: 'Trains true spinal stability and oblique bracing against lateral band pull, directly carrying over to heavier squats, presses, and rows.',
+    targetSets: 3,
+    targetReps: '12 e/side (2s hold)',
+    suggestedWeightOffset: 5,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=9FGds90_SsU',
+    youtubeVideoId: '9FGds90_SsU',
+    notes: 'Stand sideways to chest-height door anchor holding handle at sternum. Press hands straight forward, resist rotation for 2 full seconds, and return smoothly.',
+    restSeconds: 60,
+    matchesCategories: ['Core'],
+    triggersOnKeywords: ['twist', 'wood chop', 'core', 'abs'],
+  },
+
+  // --- GYMPROLUXE ALL-IN-ONE (HOME) STAMINA & CONDITIONING PROGRESSIONS ---
+  {
+    name: 'High-Tempo Banded Chest Fly Burnout',
+    category: 'Chest',
+    type: 'stamina',
+    environment: 'home',
+    equipmentSetup: 'Door Anchor + HIIT Bands + Handles',
+    title: 'Muscular Stamina: High-Tempo Banded Chest Flys',
+    rationale: 'Constant elastic tension without lockout rest drives huge metabolic stress and upper-body muscular endurance in minimal rest windows.',
+    targetSets: 3,
+    targetReps: '20 - 25 continuous',
+    suggestedWeightOffset: 0,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=McXHCKisDQU',
+    youtubeVideoId: 'McXHCKisDQU',
+    notes: 'Keep continuous tension — never let bands go slack at the back of the rep. Maintain smooth, rhythmic reps with strict 45-second rest.',
+    restSeconds: 45,
+    matchesCategories: ['Chest', 'Back'],
+    triggersOnKeywords: ['fly', 'press', 'chest', 'row'],
+  },
+  {
+    name: 'HIIT Band Squat-to-Row Conditioning Circuit',
+    category: 'Full Body',
+    type: 'stamina',
+    environment: 'home',
+    equipmentSetup: 'Door Anchor + HIIT Bands + Handles',
+    title: 'Cardio Stamina: Squat-to-Row Band Circuit',
+    rationale: 'Pairs lower-body squat volume directly with explosive horizontal rowing to elevate heart rate and build full-body aerobic work capacity.',
+    targetSets: 4,
+    targetReps: '20 continuous reps',
+    suggestedWeightOffset: 0,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=abliRQ7GoR4',
+    youtubeVideoId: 'abliRQ7GoR4',
+    notes: 'Anchor HIIT band at mid-height. Drop into a squat with arms extended, then stand powerfully while pulling handles to your ribs in one fluid cadence. Rest 45s.',
+    restSeconds: 45,
+    matchesCategories: ['Legs', 'Back', 'Full Body', 'Cardio'],
+    triggersOnKeywords: ['squat', 'row', 'lunge', 'thruster', 'hip'],
+  },
+  {
+    name: 'Banded Reverse Lunge + Curl Conditioning Flow',
+    category: 'Full Body',
+    type: 'stamina',
+    environment: 'home',
+    equipmentSetup: 'Belt + Handles',
+    title: 'Work Capacity: Lunge-to-Curl Superset Flow',
+    rationale: 'Sustains elevated heart rate while testing leg stamina, postural core stability, and bicep endurance under continuous band load.',
+    targetSets: 3,
+    targetReps: '16 alternating reps',
+    suggestedWeightOffset: 0,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=D4uPinU4YbI',
+    youtubeVideoId: 'D4uPinU4YbI',
+    notes: 'Anchor front foot on padded belt, perform a smooth split squat, and immediately execute a strict bicep curl at the top of each rep. Rest 45s.',
+    restSeconds: 45,
+    matchesCategories: ['Legs', 'Arms', 'Full Body'],
+    triggersOnKeywords: ['lunge', 'curl', 'squat', 'upright'],
+  },
+  {
+    name: 'High-Density Rotational Band Wood Chop Intervals',
+    category: 'Core',
+    type: 'stamina',
+    environment: 'home',
+    equipmentSetup: 'Door Anchor + HIIT Band + Handle',
+    title: 'Core Stamina: Explosive Wood Chop Intervals',
+    rationale: 'Crisp athletic rotational reps develop oblique stamina, hip-to-shoulder power transfer, and metabolic conditioning without joint impact.',
+    targetSets: 4,
+    targetReps: '20 e/side (40s rest)',
+    suggestedWeightOffset: 0,
+    weightUnit: 'kg',
+    youtubeUrl: 'https://www.youtube.com/watch?v=9FGds90_SsU',
+    youtubeVideoId: '9FGds90_SsU',
+    notes: 'Pivot back foot smoothly as you drive the handle diagonally across your body. Keep tempo brisk yet controlled on the return.',
+    restSeconds: 40,
+    matchesCategories: ['Core', 'Full Body', 'Shoulders'],
+    triggersOnKeywords: ['wood chop', 'twist', 'core', 'thruster', 'press'],
+  },
 ];
 
 /**
@@ -344,17 +578,17 @@ export function generateProgressionSuggestions(
   const existingExercises = targetDay.exercises || [];
   if (existingExercises.length === 0) return [];
 
+  const planEnv: PlanEnvironment = plan.environment || session.environment || 'gym';
   const suggestions: ExerciseSuggestion[] = [];
-
-  // Identify muscle categories present in this day's routine
-  const dayCategories = new Set(existingExercises.map((e) => e.category));
 
   // Determine user's average logged performance
   const completedLogs = (session.exerciseLogs || []).filter((l) => l.status === 'completed');
 
-  // Helper to pick candidates
+  // Helper to pick candidates matching the active plan environment (gym vs home/Gymproluxe)
   const getCandidateTemplates = (type: ProgressionType): ProgressionTemplate[] => {
     return PROGRESSION_CATALOG.filter((t) => {
+      const templateEnv: PlanEnvironment = t.environment || 'gym';
+      if (templateEnv !== planEnv) return false;
       // Must match progression type
       if (t.type !== type) return false;
       // Do not suggest an exercise that is already in the current day's routine
@@ -445,11 +679,13 @@ export function generateProgressionSuggestions(
       youtubeVideoId: cand.youtubeVideoId || extractYouTubeId(cand.youtubeUrl),
       notes: cand.notes,
       restSeconds: cand.restSeconds,
+      equipmentSetup: cand.equipmentSetup,
     };
 
     suggestions.push({
       id: `sug-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 7)}`,
       type: cand.type,
+      planEnvironment: planEnv,
       title: cand.title,
       rationale: cand.rationale,
       targetDayId: targetDay.id,

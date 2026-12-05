@@ -17,18 +17,23 @@ import {
   ChevronDown,
   ChevronUp,
   Dumbbell,
+  Home,
   Zap,
   Radio,
   Timer
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { WorkoutPlan, WorkoutSession, ExerciseSessionLog, CompletionStatus, Exercise, ExerciseSuggestion, isNoWeightExercise, isTimedCardioExercise, formatSetDuration } from '../types';
+import { WorkoutPlan, WorkoutSession, ExerciseSessionLog, CompletionStatus, Exercise, ExerciseSuggestion, PlanEnvironment, isNoWeightExercise, isTimedCardioExercise, formatSetDuration } from '../types';
+import { GYMPROLUXE_RESISTANCE_GUIDE } from '../data/defaultPlans';
 import { getActiveSession, saveActiveSession, saveWorkoutSession, getWorkoutSessions, getProgressionSuggestions, saveProgressionSuggestions } from '../utils/storage';
 import { generateProgressionSuggestions } from '../utils/progressionEngine';
 import { ProgressionModal } from './ProgressionModal';
 
 interface ActiveWorkoutProps {
   plan: WorkoutPlan;
+  allPlans: Record<PlanEnvironment, WorkoutPlan>;
+  activeEnv: PlanEnvironment;
+  onSwitchEnv: (env: PlanEnvironment) => void;
   onPlanUpdated: (updatedPlan: WorkoutPlan) => void;
   onOpenVideo: (exercise: Exercise) => void;
   onWorkoutFinished: () => void;
@@ -36,6 +41,9 @@ interface ActiveWorkoutProps {
 
 export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
   plan,
+  allPlans,
+  activeEnv,
+  onSwitchEnv,
   onPlanUpdated,
   onOpenVideo,
   onWorkoutFinished,
@@ -47,6 +55,18 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
   const [expandedExerciseId, setExpandedExerciseId] = useState<string | null>(null);
 
   const [transferredNotice, setTransferredNotice] = useState<string | null>(null);
+
+  const isHome = activeEnv === 'home';
+
+  // Keep selectedDayId valid when switching between Gym and Home plans
+  useEffect(() => {
+    if (!activeSession) {
+      const existsInPlan = plan.days.some((d) => d.id === selectedDayId);
+      if (!existsInPlan && plan.days[0]) {
+        setSelectedDayId(plan.days[0].id);
+      }
+    }
+  }, [plan, activeSession, selectedDayId]);
 
   // Progressive exercise recommendation modal state
   const [showProgressionModal, setShowProgressionModal] = useState(false);
@@ -229,6 +249,8 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
     const newSession: WorkoutSession = {
       id: `session-${Date.now()}`,
       planId: plan.id,
+      planTitle: plan.title,
+      environment: plan.environment || activeEnv,
       dayId: day.id,
       dayName: day.name,
       startTime: new Date().toISOString(),
@@ -463,7 +485,8 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
     saveActiveSession(null);
 
     // Generate progressive strength and stamina recommendations for next session
-    const progressiveSuggestions = generateProgressionSuggestions(finishedSession, plan);
+    const sessionPlan = allPlans[finishedSession.environment || activeEnv] || plan;
+    const progressiveSuggestions = generateProgressionSuggestions(finishedSession, sessionPlan);
     saveProgressionSuggestions(progressiveSuggestions);
     setProgressionSuggestions(progressiveSuggestions);
 
@@ -509,6 +532,8 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
     const pseudoSession: WorkoutSession = {
       id: `session-preview-${Date.now()}`,
       planId: plan.id,
+      planTitle: plan.title,
+      environment: plan.environment || activeEnv,
       dayId: dayObj.id,
       dayName: dayObj.name,
       startTime: new Date().toISOString(),
@@ -530,8 +555,11 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
     setShowProgressionModal(true);
   };
 
-  // Current Day object
-  const currentDay = plan.days.find((d) => d.id === selectedDayId) || plan.days[0];
+  // Current Day object (falls back to session's plan if an active session is running)
+  const activeSessionEnv: PlanEnvironment = activeSession?.environment || activeEnv;
+  const activeSessionPlan = activeSession ? (allPlans[activeSessionEnv] || plan) : plan;
+  const isSessionHome = activeSessionEnv === 'home';
+  const currentDay = activeSessionPlan.days.find((d) => d.id === (activeSession ? activeSession.dayId : selectedDayId)) || activeSessionPlan.days[0];
 
   // Total session statistics
   const totalVolumeCalculated = activeSession
@@ -543,8 +571,9 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
     ? activeSession.exerciseLogs.filter((log) => log.status === 'completed').length
     : 0;
 
-  const pendingSuggestionsCount = progressionSuggestions.filter((s) => s.status === 'pending').length;
-  const acceptedSuggestionsCount = progressionSuggestions.filter((s) => s.status === 'accepted').length;
+  const envSuggestions = progressionSuggestions.filter((s) => (s.planEnvironment || 'gym') === activeEnv);
+  const pendingSuggestionsCount = envSuggestions.filter((s) => s.status === 'pending').length;
+  const acceptedSuggestionsCount = envSuggestions.filter((s) => s.status === 'accepted').length;
 
   return (
     <div className="space-y-5 pb-12 text-slate-900">
@@ -553,14 +582,29 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
         <div className="bg-white border border-slate-200 rounded-lg p-6 shadow-sm text-slate-900">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-widest border border-indigo-200">
-                <Dumbbell className="w-3.5 h-3.5" /> Select Gym Workout Routine
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-widest border ${
+                  isHome
+                    ? 'bg-teal-50 text-teal-700 border-teal-200'
+                    : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                }`}>
+                  {isHome ? <Home className="w-3.5 h-3.5" /> : <Dumbbell className="w-3.5 h-3.5" />}
+                  {isHome ? 'Gymproluxe All-In-One · Home Routine' : 'Select Gym Workout Routine'}
+                </span>
+                <button
+                  onClick={() => onSwitchEnv(isHome ? 'gym' : 'home')}
+                  className="text-[10px] font-bold text-slate-500 hover:text-slate-800 underline underline-offset-2"
+                >
+                  Switch to {isHome ? 'Gym Plan' : 'Home (Gymproluxe) Plan'}
+                </button>
+              </div>
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-2 tracking-tight">
-                Hypertrophy Training Session
+                {isHome ? 'Gymproluxe Home Training Session' : 'Hypertrophy Training Session'}
               </h2>
               <p className="text-slate-500 text-xs mt-1 max-w-2xl">
-                Select your workout routine below to launch your interactive session. Includes embedded YouTube video form guides, continuous session timer, and progressive overload tracking.
+                {isHome
+                  ? 'Train at home with your Gymproluxe All-In-One Portable Gym. Log band resistance in kg mass just like weights, with attachment setup cues and official video form guides.'
+                  : 'Select your workout routine below to launch your interactive session. Includes embedded YouTube video form guides, continuous session timer, and progressive overload tracking.'}
               </p>
             </div>
 
@@ -571,9 +615,9 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
                 className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded border border-slate-300 transition-all flex items-center gap-1.5"
                 title="Review progressive strength & stamina exercises"
               >
-                <Sparkles className="w-4 h-4 text-indigo-600" /> Progression Suggestions
+                <Sparkles className={`w-4 h-4 ${isHome ? 'text-teal-600' : 'text-indigo-600'}`} /> Progression Suggestions
                 {pendingSuggestionsCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                  <span className={`px-1.5 py-0.2 rounded-full text-white text-[10px] font-bold ${isHome ? 'bg-teal-600' : 'bg-indigo-600'}`}>
                     {pendingSuggestionsCount}
                   </span>
                 )}
@@ -582,15 +626,32 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
               <button
                 id="start-selected-workout-btn"
                 onClick={() => handleStartWorkout(selectedDayId)}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded shadow transition-all flex items-center justify-center gap-2"
+                className={`px-5 py-2.5 text-white font-bold text-xs rounded shadow transition-all flex items-center justify-center gap-2 ${
+                  isHome ? 'bg-teal-600 hover:bg-teal-700' : 'bg-indigo-600 hover:bg-indigo-700'
+                }`}
               >
-                <Play className="w-4 h-4 fill-current" /> Launch Workout Session
+                <Play className="w-4 h-4 fill-current" /> Launch {isHome ? 'Home' : 'Workout'} Session
               </button>
             </div>
           </div>
 
-          {/* Progression Banner if recommendations exist */}
-          {progressionSuggestions.length > 0 && (
+          {/* Gymproluxe Mass Logging Reference Strip (Home Mode) */}
+          {isHome && (
+            <div className="mt-4 px-3.5 py-2.5 bg-teal-50/70 border border-teal-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-[11px] text-teal-900">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-extrabold uppercase tracking-wider text-[10px] text-teal-700 bg-white px-2 py-0.5 rounded border border-teal-200">
+                  Mass Reference
+                </span>
+                <span className="font-medium">{GYMPROLUXE_RESISTANCE_GUIDE.summary}</span>
+              </div>
+              <span className="text-[10px] text-teal-700 font-semibold">
+                Log combined resistance mass in kg/lbs
+              </span>
+            </div>
+          )}
+
+          {/* Progression Banner if recommendations exist for this environment */}
+          {envSuggestions.length > 0 && (
             <div className="mt-4 p-3 bg-gradient-to-r from-indigo-50/90 to-purple-50/90 border border-indigo-200 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -604,7 +665,7 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
                     </span>
                   </h4>
                   <p className="text-[11px] text-indigo-700 mt-0.5">
-                    Tailored exercise upgrades with video guides available ({pendingSuggestionsCount} pending review, {acceptedSuggestionsCount} replaced in routine).
+                    Tailored {isHome ? 'Gymproluxe ' : ''}exercise upgrades with video guides available ({pendingSuggestionsCount} pending review, {acceptedSuggestionsCount} replaced in routine).
                   </p>
                 </div>
               </div>
@@ -631,17 +692,25 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
                   onClick={() => setSelectedDayId(day.id)}
                   className={`p-4 rounded border cursor-pointer transition-all ${
                     isSelected
-                      ? 'bg-indigo-50/80 border-2 border-indigo-600 shadow-sm'
+                      ? isHome
+                        ? 'bg-teal-50/80 border-2 border-teal-600 shadow-sm'
+                        : 'bg-indigo-50/80 border-2 border-indigo-600 shadow-sm'
                       : 'bg-white border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                    <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
+                      isSelected
+                        ? isHome
+                          ? 'bg-teal-600 text-white'
+                          : 'bg-indigo-600 text-white'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}>
                       {day.exercises.length} Exercises
                     </span>
-                    {isSelected && <Check className="w-4 h-4 text-indigo-600 stroke-[3]" />}
+                    {isSelected && <Check className={`w-4 h-4 stroke-[3] ${isHome ? 'text-teal-600' : 'text-indigo-600'}`} />}
                   </div>
-                  <h3 className={`font-bold text-sm ${isSelected ? 'text-indigo-950' : 'text-slate-800'}`}>{day.name}</h3>
+                  <h3 className={`font-bold text-sm ${isSelected ? (isHome ? 'text-teal-950' : 'text-indigo-950') : 'text-slate-800'}`}>{day.name}</h3>
                   <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{day.description || 'Custom workout routine.'}</p>
                 </div>
               );
@@ -656,19 +725,26 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {currentDay.exercises.map((ex) => (
-                  <div key={ex.id} className="p-3 bg-slate-50/70 rounded border border-slate-200 flex items-center justify-between">
-                    <div>
-                      <div className="text-xs font-bold text-slate-800">{ex.name}</div>
+                  <div key={ex.id} className="p-3 bg-slate-50/70 rounded border border-slate-200 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-800 truncate">{ex.name}</div>
                       <div className="text-[10px] text-slate-500 font-medium">
                         {ex.targetSets} sets × {ex.targetReps} {ex.targetWeight && !isNoWeightExercise(ex.name) ? `@ ${ex.targetWeight} ${ex.weightUnit}` : ''}
                       </div>
+                      {ex.equipmentSetup && (
+                        <div className="mt-1">
+                          <span className="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                            {ex.equipmentSetup}
+                          </span>
+                        </div>
+                      )}
                     </div>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         onOpenVideo(ex);
                       }}
-                      className="px-2 py-1 text-red-600 bg-red-50 hover:bg-red-100 rounded border border-red-200 text-[10px] font-bold flex items-center gap-1 transition-colors"
+                      className="px-2 py-1 text-red-600 bg-red-50 hover:bg-red-100 rounded border border-red-200 text-[10px] font-bold flex items-center gap-1 transition-colors shrink-0"
                       title="Watch YouTube Form Video"
                     >
                       <Youtube className="w-3.5 h-3.5" /> Video
@@ -690,6 +766,14 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                   <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
                     Active Session in Progress
+                  </span>
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${
+                    isSessionHome
+                      ? 'bg-teal-50 text-teal-700 border-teal-200'
+                      : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                  }`}>
+                    {isSessionHome ? <Home className="w-3 h-3" /> : <Dumbbell className="w-3 h-3" />}
+                    {isSessionHome ? 'Home · Gymproluxe' : 'Gym'}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold border border-indigo-200">
                     <Radio className="w-3 h-3 text-indigo-600 animate-pulse" />
@@ -737,6 +821,13 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
               </div>
             </div>
 
+            {/* Compact Mass Guide during Home Session */}
+            {isSessionHome && (
+              <div className="mt-2.5 px-3 py-1.5 bg-teal-50/70 border border-teal-200 rounded text-[11px] text-teal-800 font-medium flex items-center justify-between flex-wrap gap-2">
+                <span><strong>Gymproluxe Mass Key:</strong> {GYMPROLUXE_RESISTANCE_GUIDE.summary}</span>
+              </div>
+            )}
+
             {/* Validation Error Box */}
             {validationError && (
               <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-xs font-medium flex items-start gap-2.5 animate-in fade-in duration-200">
@@ -768,18 +859,22 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
           {/* Exercise Logs Checklist */}
           <div className="space-y-3">
             {activeSession.exerciseLogs.map((log, exIndex) => {
-              // Find matching exercise definition for YouTube URL/Notes
-              const exDef = currentDay.exercises.find((e) => e.id === log.exerciseId) || {
-                id: log.exerciseId,
-                name: log.exerciseName,
-                category: log.category,
-                targetSets: log.sets.length,
-                targetReps: '10',
-                targetWeight: log.sets[0]?.targetWeight || 0,
-                weightUnit: 'kg' as const,
-                youtubeUrl: '',
-                youtubeVideoId: '',
-              };
+              // Find matching exercise definition across current day or all plans for YouTube URL/Notes/Setup
+              const exDef =
+                currentDay?.exercises.find((e) => e.id === log.exerciseId) ||
+                [...allPlans.gym.days, ...allPlans.home.days]
+                  .flatMap((d) => d.exercises)
+                  .find((e) => e.id === log.exerciseId || e.name.toLowerCase() === log.exerciseName.toLowerCase()) || {
+                  id: log.exerciseId,
+                  name: log.exerciseName,
+                  category: log.category,
+                  targetSets: log.sets.length,
+                  targetReps: '10',
+                  targetWeight: log.sets[0]?.targetWeight || 0,
+                  weightUnit: 'kg' as const,
+                  youtubeUrl: '',
+                  youtubeVideoId: '',
+                };
 
               const isExpanded = expandedExerciseId === log.exerciseId || expandedExerciseId === null;
 
@@ -804,6 +899,11 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
                           <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
                             {log.category}
                           </span>
+                          {exDef.equipmentSetup && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                              {exDef.equipmentSetup}
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-slate-500 mt-0.5">
                           Target: {log.sets.length} sets × {exDef.targetReps} {exDef.targetWeight && !isNoWeightExercise(log.exerciseName) ? `@ ${exDef.targetWeight} ${exDef.weightUnit}` : ''}
@@ -1059,12 +1159,15 @@ export const ActiveWorkout: React.FC<ActiveWorkoutProps> = ({
       <ProgressionModal
         isOpen={showProgressionModal}
         onClose={() => {
+          const wasFinishedSession = !!sessionSummaryStats;
           setShowProgressionModal(false);
           setProgressionSuggestions(getProgressionSuggestions());
-          onWorkoutFinished();
+          if (wasFinishedSession) {
+            onWorkoutFinished();
+          }
         }}
         suggestions={progressionSuggestions}
-        plan={plan}
+        plan={allPlans[progressionSuggestions[0]?.planEnvironment || activeEnv] || plan}
         onPlanUpdated={(updated) => {
           onPlanUpdated(updated);
           setProgressionSuggestions(getProgressionSuggestions());
