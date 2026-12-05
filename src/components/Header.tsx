@@ -13,11 +13,12 @@ import {
   Volume2,
   VolumeX,
   X,
+  Waves,
 } from 'lucide-react';
 import { PlanEnvironment } from '../types';
 import { exportBackupJSON, importBackupJSON, resetPlanToDefault, getActiveSession } from '../utils/storage';
 
-export type TabType = 'active' | 'plan' | 'analytics' | 'history';
+export type TabType = 'active' | 'swim' | 'plan' | 'analytics' | 'history';
 
 interface HeaderProps {
   activeTab: TabType;
@@ -166,8 +167,11 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
+  const isSwimTab = activeTab === 'swim';
+
   const navItems: { id: TabType; domId: string; label: string; shortLabel: string; icon: React.ReactNode }[] = [
-    { id: 'active', domId: 'tab-active-session', label: 'Workout', shortLabel: 'Workout', icon: <Play className="w-3.5 h-3.5" /> },
+    { id: 'active', domId: 'tab-active-session', label: 'Workout', shortLabel: 'Work', icon: <Play className="w-3.5 h-3.5" /> },
+    { id: 'swim', domId: 'tab-swim', label: 'Swim', shortLabel: 'Swim', icon: <Waves className="w-3.5 h-3.5" /> },
     { id: 'plan', domId: 'tab-plan-manager', label: 'Plans', shortLabel: 'Plans', icon: <Calendar className="w-3.5 h-3.5" /> },
     { id: 'analytics', domId: 'tab-analytics', label: 'Analytics', shortLabel: 'Stats', icon: <BarChart3 className="w-3.5 h-3.5" /> },
     { id: 'history', domId: 'tab-history', label: 'History', shortLabel: 'Log', icon: <History className="w-3.5 h-3.5" /> },
@@ -182,10 +186,10 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="flex items-center gap-2.5 shrink-0">
               <div
                 className={`w-8 h-8 rounded-lg flex items-center justify-center text-white shadow-xs transition-colors ${
-                  isHome ? 'bg-teal-700' : 'bg-[#111318]'
+                  isSwimTab ? 'bg-sky-700' : isHome ? 'bg-teal-700' : 'bg-[#111318]'
                 }`}
               >
-                {isHome ? <Home className="w-4 h-4" /> : <Dumbbell className="w-4 h-4" />}
+                {isSwimTab ? <Waves className="w-4 h-4" /> : isHome ? <Home className="w-4 h-4" /> : <Dumbbell className="w-4 h-4" />}
               </div>
               <div className="hidden md:flex items-baseline gap-1.5">
                 <span className="font-extrabold text-[15px] tracking-tight text-[#111318]">
@@ -383,7 +387,7 @@ export const Header: React.FC<HeaderProps> = ({
                   Backup, Restore &amp; Preset Tools
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Export both your Gym and Home (Gymproluxe) plans along with full workout history, or paste a backup JSON to restore.
+                  Export your Gym &amp; Home (Gymproluxe) plans along with full workout and swimming history, or paste a backup JSON to restore.
                 </p>
               </div>
               <button

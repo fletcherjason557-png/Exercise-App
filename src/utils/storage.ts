@@ -1,4 +1,4 @@
-import { WorkoutPlan, WorkoutSession, Exercise, ExerciseSuggestion, PlanEnvironment } from '../types';
+import { WorkoutPlan, WorkoutSession, Exercise, ExerciseSuggestion, PlanEnvironment, SwimSession } from '../types';
 import { DEFAULT_WORKOUT_PLAN, GYMPROLUXE_HOME_PLAN, DEFAULT_PLANS_BY_ENV } from '../data/defaultPlans';
 import { extractYouTubeId } from './youtube';
 
@@ -6,6 +6,7 @@ const GYM_PLAN_STORAGE_KEY = 'gym_workout_plan_v5';
 const HOME_PLAN_STORAGE_KEY = 'home_workout_plan_v1';
 const ACTIVE_ENV_STORAGE_KEY = 'active_plan_env_v1';
 const SESSIONS_STORAGE_KEY = 'gym_workout_sessions_v1';
+const SWIM_SESSIONS_STORAGE_KEY = 'ironlog_swim_sessions_v1';
 const ACTIVE_SESSION_STORAGE_KEY = 'gym_active_workout_v1';
 const SUGGESTIONS_STORAGE_KEY = 'gym_progression_suggestions_v1';
 
@@ -142,6 +143,47 @@ export function saveActiveSession(session: WorkoutSession | null): void {
   }
 }
 
+export function getSwimSessions(): SwimSession[] {
+  try {
+    const data = localStorage.getItem(SWIM_SESSIONS_STORAGE_KEY);
+    if (data) {
+      return JSON.parse(data) as SwimSession[];
+    }
+  } catch (err) {
+    console.error('Error loading swim sessions:', err);
+  }
+  return [];
+}
+
+export function saveSwimSession(session: SwimSession): SwimSession[] {
+  try {
+    const sessions = getSwimSessions();
+    const existingIdx = sessions.findIndex((s) => s.id === session.id);
+    if (existingIdx >= 0) {
+      sessions[existingIdx] = session;
+    } else {
+      sessions.unshift(session);
+    }
+    sessions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    localStorage.setItem(SWIM_SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
+    return sessions;
+  } catch (err) {
+    console.error('Error saving swim session:', err);
+    return getSwimSessions();
+  }
+}
+
+export function deleteSwimSession(sessionId: string): SwimSession[] {
+  try {
+    const sessions = getSwimSessions().filter((s) => s.id !== sessionId);
+    localStorage.setItem(SWIM_SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
+    return sessions;
+  } catch (err) {
+    console.error('Error deleting swim session:', err);
+    return getSwimSessions();
+  }
+}
+
 export function resetPlanToDefault(env?: PlanEnvironment): WorkoutPlan {
   const targetEnv = env || getActivePlanEnv();
   const preset = DEFAULT_PLANS_BY_ENV[targetEnv];
@@ -153,13 +195,15 @@ export function exportBackupJSON(): string {
   const activeEnv = getActivePlanEnv();
   const plans = getAllPlans();
   const sessions = getWorkoutSessions();
+  const swimSessions = getSwimSessions();
   return JSON.stringify(
     {
-      version: 2,
+      version: 3,
       activeEnv,
       plan: plans[activeEnv],
       plans,
       sessions,
+      swimSessions,
     },
     null,
     2
@@ -185,6 +229,9 @@ export function importBackupJSON(jsonStr: string): boolean {
     }
     if (Array.isArray(data.sessions)) {
       localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(data.sessions));
+    }
+    if (Array.isArray(data.swimSessions)) {
+      localStorage.setItem(SWIM_SESSIONS_STORAGE_KEY, JSON.stringify(data.swimSessions));
     }
     return true;
   } catch (err) {

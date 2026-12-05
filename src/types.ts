@@ -138,3 +138,53 @@ export interface ExerciseSuggestion {
   replacedExerciseBackup?: Exercise;
 }
 
+export type SwimFocusArea =
+  | 'Breathing'
+  | 'Body Position'
+  | 'Catch & Pull'
+  | '2-Beat Kick'
+  | 'Pacing & Endurance';
+
+export type SwimBreathingPattern = 'Every 2' | 'Every 3 (Bilateral)' | 'Every 4' | 'Mixed';
+
+export interface SwimSession {
+  id: string;
+  date: string; // ISO string
+  poolLengthMeters: number; // e.g. 25 or 50
+  totalMinutes: number;
+  continuousFrontCrawlMins: number; // Hero metric toward 30-min front crawl goal
+  lengthsCompleted: number;
+  totalDistanceMeters: number;
+  frontCrawlOnly: boolean;
+  breathingPattern: SwimBreathingPattern;
+  effortRating: 1 | 2 | 3 | 4 | 5; // 1 = Effortless, 5 = Gasping
+  focusArea: SwimFocusArea;
+  notes?: string;
+}
+
+export interface SwimCoachingLesson {
+  id: string;
+  pillar: SwimFocusArea;
+  title: string;
+  channel: string;
+  level: 'Foundation' | 'Core Technique' | 'Endurance';
+  summary: string;
+  keyCues: string[];
+  poolDrill: string;
+  youtubeUrl: string;
+  youtubeVideoId: string;
+}
+
+export interface SwimStagePlan {
+  stage: number;
+  title: string;
+  targetContinuousMins: number;
+  goalSummary: string;
+  warmUp: string;
+  drillSet: string;
+  mainSet: string;
+  coolDown: string;
+  recommendedLessonId: string;
+}
+
+

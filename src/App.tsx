@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { WorkoutPlan, Exercise, PlanEnvironment } from './types';
+import { WorkoutPlan, Exercise, PlanEnvironment, SwimCoachingLesson } from './types';
 import {
   getAllPlans,
   getActivePlanEnv,
@@ -8,6 +8,7 @@ import {
 } from './utils/storage';
 import { Header, TabType } from './components/Header';
 import { ActiveWorkout } from './components/ActiveWorkout';
+import { SwimmingTracker } from './components/SwimmingTracker';
 import { PlanEditor } from './components/PlanEditor';
 import { Analytics } from './components/Analytics';
 import { HistoryLog } from './components/HistoryLog';
@@ -18,6 +19,7 @@ export default function App() {
   const [allPlans, setAllPlans] = useState<Record<PlanEnvironment, WorkoutPlan>>(() => getAllPlans());
   const [activeTab, setActiveTab] = useState<TabType>('active');
   const [videoModalExercise, setVideoModalExercise] = useState<Exercise | null>(null);
+  const [videoModalSwimLesson, setVideoModalSwimLesson] = useState<SwimCoachingLesson | null>(null);
   const [hasActiveSession, setHasActiveSession] = useState<boolean>(false);
 
   const plan = allPlans[activeEnv];
@@ -73,10 +75,22 @@ export default function App() {
             activeEnv={activeEnv}
             onSwitchEnv={handleSwitchEnv}
             onPlanUpdated={handlePlanUpdated}
-            onOpenVideo={(ex) => setVideoModalExercise(ex)}
+            onOpenVideo={(ex) => {
+              setVideoModalSwimLesson(null);
+              setVideoModalExercise(ex);
+            }}
             onWorkoutFinished={() => {
               refreshActiveSessionStatus();
               setActiveTab('history');
+            }}
+          />
+        )}
+
+        {activeTab === 'swim' && (
+          <SwimmingTracker
+            onOpenSwimVideo={(lesson) => {
+              setVideoModalExercise(null);
+              setVideoModalSwimLesson(lesson);
             }}
           />
         )}
@@ -87,7 +101,10 @@ export default function App() {
             activeEnv={activeEnv}
             onSwitchEnv={handleSwitchEnv}
             onPlanUpdated={handlePlanUpdated}
-            onOpenVideo={(ex) => setVideoModalExercise(ex)}
+            onOpenVideo={(ex) => {
+              setVideoModalSwimLesson(null);
+              setVideoModalExercise(ex);
+            }}
           />
         )}
 
@@ -98,16 +115,23 @@ export default function App() {
             plan={plan}
             allPlans={allPlans}
             onPlanUpdated={handlePlanUpdated}
-            onOpenVideo={(ex) => setVideoModalExercise(ex)}
+            onOpenVideo={(ex) => {
+              setVideoModalSwimLesson(null);
+              setVideoModalExercise(ex);
+            }}
             onDataChanged={handleRefreshData}
           />
         )}
       </main>
 
-      {/* YouTube Embedded Video Modal */}
+      {/* YouTube Embedded Video Modal (Gym/Home Exercises + Front Crawl Coaching) */}
       <YouTubeModal
         exercise={videoModalExercise}
-        onClose={() => setVideoModalExercise(null)}
+        swimLesson={videoModalSwimLesson}
+        onClose={() => {
+          setVideoModalExercise(null);
+          setVideoModalSwimLesson(null);
+        }}
       />
 
       {/* Refined Minimal Footer */}
@@ -116,9 +140,9 @@ export default function App() {
           <div className="flex items-center gap-2 font-semibold text-slate-700">
             <span>IronLog Pro</span>
             <span className="text-slate-300">/</span>
-            <span className="font-normal text-slate-500">Gym &amp; Gymproluxe All-In-One Performance Tracker</span>
+            <span className="font-normal text-slate-500">Gym, Gymproluxe Home &amp; Front Crawl Swim Tracker</span>
           </div>
-          <span className="text-[11px] text-slate-400">Local-first storage &middot; Video form guides &middot; Mass progression tracking</span>
+          <span className="text-[11px] text-slate-400">Local-first storage &middot; Video form guides &middot; Mass &amp; swim tracking</span>
         </div>
       </footer>
     </div>
