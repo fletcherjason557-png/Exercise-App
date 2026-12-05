@@ -1,0 +1,6 @@
+{
+  "name": "Gym Workout Tracker",
+  "description": "Track gym workout progress with YouTube video form guides, mandatory exercise completion logging, and custom plan management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
