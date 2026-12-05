@@ -53,7 +53,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-600 selection:text-white flex flex-col">
+    <div className="min-h-screen text-[#111318] font-sans antialiased selection:bg-[#111318] selection:text-white flex flex-col">
       {/* Navigation Header */}
       <Header
         activeTab={activeTab}
@@ -65,7 +65,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">
         {activeTab === 'active' && (
           <ActiveWorkout
             plan={plan}
@@ -110,9 +110,16 @@ export default function App() {
         onClose={() => setVideoModalExercise(null)}
       />
 
-      {/* Clean High Density Footer */}
-      <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500 font-medium">
-        <p>IronLog Pro &bull; Gym &amp; Gymproluxe All-In-One Home Workout Tracker with Video Guides &amp; Mandatory Logs</p>
+      {/* Refined Minimal Footer */}
+      <footer className="border-t border-slate-900/[0.07] bg-white/70 backdrop-blur-sm py-5">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+          <div className="flex items-center gap-2 font-semibold text-slate-700">
+            <span>IronLog Pro</span>
+            <span className="text-slate-300">/</span>
+            <span className="font-normal text-slate-500">Gym &amp; Gymproluxe All-In-One Performance Tracker</span>
+          </div>
+          <span className="text-[11px] text-slate-400">Local-first storage &middot; Video form guides &middot; Mass progression tracking</span>
+        </div>
       </footer>
     </div>
   );

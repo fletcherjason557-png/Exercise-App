@@ -1,31 +1,29 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  BarChart3, 
-  TrendingUp, 
-  Award, 
-  Flame, 
-  Clock, 
-  CheckCircle2, 
-  AlertTriangle, 
-  XCircle,
+import {
+  BarChart3,
+  TrendingUp,
+  Award,
+  Flame,
+  Clock,
+  CheckCircle2,
   Dumbbell,
-  Home
+  Home,
 } from 'lucide-react';
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer, 
-  LineChart, 
-  Line, 
-  PieChart, 
-  Pie, 
-  Cell 
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts';
-import { WorkoutSession, WorkoutPlan, PlanEnvironment } from '../types';
+import { WorkoutPlan, PlanEnvironment } from '../types';
 import { getWorkoutSessions } from '../utils/storage';
 
 interface AnalyticsProps {
@@ -39,15 +37,12 @@ export const Analytics: React.FC<AnalyticsProps> = ({ plan, allPlans }) => {
 
   const sessions = allSessions.filter((s) => {
     if (envFilter === 'all') return true;
-    const sessionEnv: PlanEnvironment = s.environment || (s.planId.includes('home') || s.planId.includes('gymproluxe') ? 'home' : 'gym');
+    const sessionEnv: PlanEnvironment =
+      s.environment || (s.planId.includes('home') || s.planId.includes('gymproluxe') ? 'home' : 'gym');
     return sessionEnv === envFilter;
   });
 
-  // Collect list of all unique exercise names from matching plans and sessions
-  const plansForFilter =
-    envFilter === 'all'
-      ? [allPlans.gym, allPlans.home]
-      : [allPlans[envFilter] || plan];
+  const plansForFilter = envFilter === 'all' ? [allPlans.gym, allPlans.home] : [allPlans[envFilter] || plan];
 
   const allExerciseNames = Array.from(
     new Set([
@@ -64,16 +59,14 @@ export const Analytics: React.FC<AnalyticsProps> = ({ plan, allPlans }) => {
     }
   }, [envFilter, allExerciseNames.join('|')]);
 
-  // Overall Statistics
   const totalSessions = sessions.length;
-  const totalVolume = sessions.reduce((acc, s) => {
-    return acc + s.exerciseLogs.reduce((sub, log) => sub + log.totalVolume, 0);
-  }, 0);
-
+  const totalVolume = sessions.reduce(
+    (acc, s) => acc + s.exerciseLogs.reduce((sub, log) => sub + log.totalVolume, 0),
+    0
+  );
   const totalSeconds = sessions.reduce((acc, s) => acc + (s.durationSeconds || 0), 0);
   const totalHours = (totalSeconds / 3600).toFixed(1);
 
-  // Total exercise completion ratios
   let totalExCount = 0;
   let fullyCompletedCount = 0;
   let modifiedCount = 0;
@@ -90,7 +83,6 @@ export const Analytics: React.FC<AnalyticsProps> = ({ plan, allPlans }) => {
 
   const completionPercent = totalExCount > 0 ? Math.round((fullyCompletedCount / totalExCount) * 100) : 100;
 
-  // Chart Data 1: Session Volume Over Time (Chronological order)
   const sessionVolumeData = [...sessions].reverse().map((s) => {
     const vol = s.exerciseLogs.reduce((sum, l) => sum + l.totalVolume, 0);
     const dateStr = new Date(s.startTime).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -102,180 +94,203 @@ export const Analytics: React.FC<AnalyticsProps> = ({ plan, allPlans }) => {
     };
   });
 
-  // Chart Data 2: Individual Exercise Weight Trend over time
-  const exerciseProgressData = [...sessions].reverse().map((s) => {
-    const log = s.exerciseLogs.find((l) => l.exerciseName === selectedExerciseName);
-    const dateStr = new Date(s.startTime).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    if (!log || log.status === 'skipped') {
-      return { date: dateStr, maxWeight: 0, totalVol: 0 };
-    }
+  const exerciseProgressData = [...sessions]
+    .reverse()
+    .map((s) => {
+      const log = s.exerciseLogs.find((l) => l.exerciseName === selectedExerciseName);
+      const dateStr = new Date(s.startTime).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      if (!log || log.status === 'skipped') {
+        return { date: dateStr, maxWeight: 0, totalVol: 0 };
+      }
+      const maxW = log.sets.reduce((max, set) => Math.max(max, set.actualWeight), 0);
+      return {
+        date: dateStr,
+        maxWeight: maxW,
+        totalVol: log.totalVolume,
+      };
+    })
+    .filter((d) => d.maxWeight > 0);
 
-    const maxW = log.sets.reduce((max, set) => Math.max(max, set.actualWeight), 0);
-    return {
-      date: dateStr,
-      maxWeight: maxW,
-      totalVol: log.totalVolume,
-    };
-  }).filter((d) => d.maxWeight > 0);
-
-  // Pie Chart Data: Completion breakdown
   const pieData = [
-    { name: 'Completed Fully', value: fullyCompletedCount, color: '#10b981' },
-    { name: 'Modified/Partial', value: modifiedCount, color: '#f59e0b' },
-    { name: 'Skipped', value: skippedCount, color: '#ef4444' },
+    { name: 'Completed', value: fullyCompletedCount, color: '#059669' },
+    { name: 'Modified', value: modifiedCount, color: '#d97706' },
+    { name: 'Skipped', value: skippedCount, color: '#dc2626' },
   ].filter((d) => d.value > 0);
 
+  const chartAccent = envFilter === 'home' ? '#0f766e' : '#111318';
+
   return (
-    <div className="space-y-5 pb-12 text-slate-900">
-      {/* Analytics Header & Environment Filter */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 tracking-tight">
-            <BarChart3 className="w-4 h-4 text-indigo-600" /> Training Analytics &amp; Mass Progression
-          </h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Compare volume and strength mass trends across your Gym and Gymproluxe Home sessions.
+    <div className="space-y-6 pb-12 text-[#111318]">
+      {/* Page Header & Environment Filter */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">
+            Performance Telemetry
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111318]">
+            Analytics &amp; Mass Trends
+          </h1>
+          <p className="text-sm text-slate-500">
+            Track cumulative volume, consistency, and top-set mass across Gym and Gymproluxe Home sessions.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 self-start sm:self-auto">
+        <div className="flex items-center bg-[#f1f1ed] p-0.5 rounded-lg border border-slate-900/[0.06] self-start sm:self-auto">
           <button
             onClick={() => setEnvFilter('all')}
-            className={`px-2.5 py-1 rounded text-xs font-bold transition-all ${
-              envFilter === 'all' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+              envFilter === 'all'
+                ? 'bg-white text-[#111318] shadow-xs border border-slate-900/[0.06]'
+                : 'text-slate-500 hover:text-slate-800 border border-transparent'
             }`}
           >
             All ({allSessions.length})
           </button>
           <button
             onClick={() => setEnvFilter('gym')}
-            className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
-              envFilter === 'gym' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              envFilter === 'gym'
+                ? 'bg-white text-[#111318] shadow-xs border border-slate-900/[0.06]'
+                : 'text-slate-500 hover:text-slate-800 border border-transparent'
             }`}
           >
-            <Dumbbell className="w-3 h-3" /> Gym
+            <Dumbbell className="w-3.5 h-3.5" /> Gym
           </button>
           <button
             onClick={() => setEnvFilter('home')}
-            className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
-              envFilter === 'home' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              envFilter === 'home'
+                ? 'bg-white text-teal-800 shadow-xs border border-teal-900/[0.1]'
+                : 'text-slate-500 hover:text-slate-800 border border-transparent'
             }`}
           >
-            <Home className="w-3 h-3" /> Home · Gymproluxe
+            <Home className="w-3.5 h-3.5" /> Home
           </button>
         </div>
       </div>
 
-      {/* Overview Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Workouts Done</div>
-            <div className="text-xl font-extrabold text-slate-900 mt-0.5">{totalSessions}</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Total completed sessions</div>
-          </div>
-          <div className="w-8 h-8 bg-indigo-50 text-indigo-600 rounded flex items-center justify-center border border-indigo-200">
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="surface-card rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider">Sessions</span>
             <Award className="w-4 h-4" />
           </div>
+          <div className="text-2xl sm:text-3xl font-mono font-bold text-[#111318] tabular-nums">
+            {totalSessions}
+          </div>
+          <div className="text-xs text-slate-500">Completed workouts</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Volume</div>
-            <div className="text-xl font-extrabold text-slate-900 mt-0.5">{totalVolume.toLocaleString()} kg</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Weight lifted across sets</div>
+        <div className="surface-card rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider">Total Volume</span>
+            <Flame className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="w-8 h-8 bg-amber-50 text-amber-600 rounded flex items-center justify-center border border-amber-200">
-            <Flame className="w-4 h-4" />
+          <div className="text-2xl sm:text-3xl font-mono font-bold text-[#111318] tabular-nums">
+            {totalVolume.toLocaleString()}
+            <span className="text-sm font-medium text-slate-400 ml-1">kg</span>
           </div>
+          <div className="text-xs text-slate-500">Logged resistance mass</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Completion Rate</div>
-            <div className="text-xl font-extrabold text-slate-900 mt-0.5">{completionPercent}%</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Fully completed exercises</div>
+        <div className="surface-card rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider">Adherence</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="w-8 h-8 bg-emerald-50 text-emerald-600 rounded flex items-center justify-center border border-emerald-200">
-            <CheckCircle2 className="w-4 h-4" />
+          <div className="text-2xl sm:text-3xl font-mono font-bold text-[#111318] tabular-nums">
+            {completionPercent}%
           </div>
+          <div className="text-xs text-slate-500">Completed as planned</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Time Trained</div>
-            <div className="text-xl font-extrabold text-slate-900 mt-0.5">{totalHours} hrs</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">In-gym active time</div>
-          </div>
-          <div className="w-8 h-8 bg-purple-50 text-purple-600 rounded flex items-center justify-center border border-purple-200">
+        <div className="surface-card rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider">Active Time</span>
             <Clock className="w-4 h-4" />
           </div>
+          <div className="text-2xl sm:text-3xl font-mono font-bold text-[#111318] tabular-nums">
+            {totalHours}
+            <span className="text-sm font-medium text-slate-400 ml-1">hrs</span>
+          </div>
+          <div className="text-xs text-slate-500">Cumulative training time</div>
         </div>
       </div>
 
       {sessions.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-lg p-10 text-center shadow-sm">
-          <BarChart3 className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-          <h3 className="text-sm font-bold text-slate-800">No Workout Data Recorded Yet</h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-            Complete your first workout session in the Workout tab to unlock detailed volume charts, exercise strength progression lines, and completion analytics.
+        <div className="surface-card rounded-2xl p-12 text-center">
+          <BarChart3 className="w-8 h-8 text-slate-300 mx-auto mb-3" />
+          <h2 className="text-sm font-bold text-[#111318]">No Workout Data Recorded Yet</h2>
+          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto leading-relaxed">
+            Finish a session in the Workout tab to populate your volume progression, completion breakdown, and exercise mass charts.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Chart 1: Workout Volume Progression */}
-          <div className="lg:col-span-2 bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-indigo-600" /> Session Volume Progression
-                </h3>
-                <p className="text-[11px] text-slate-500">Total volume (kg) lifted per completed workout</p>
-              </div>
+          {/* Session Volume Chart */}
+          <div className="lg:col-span-2 surface-card rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 className="text-sm font-bold text-[#111318] flex items-center gap-2 tracking-tight">
+                <TrendingUp className="w-4 h-4 text-slate-500" /> Session Volume Progression
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">Total resistance volume (kg) moved per session</p>
             </div>
 
-            <div className="h-60 w-full pt-2">
+            <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={sessionVolumeData}>
                   <defs>
                     <linearGradient id="volGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#4f46e5" stopOpacity={0.0} />
+                      <stop offset="5%" stopColor={chartAccent} stopOpacity={0.18} />
+                      <stop offset="95%" stopColor={chartAccent} stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} />
-                  <YAxis stroke="#94a3b8" fontSize={10} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#ecece8" vertical={false} />
+                  <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', fontSize: '11px', color: '#0f172a' }}
-                    labelStyle={{ color: '#0f172a', fontWeight: 'bold' }}
+                    contentStyle={{
+                      backgroundColor: '#ffffff',
+                      borderColor: 'rgba(15, 23, 42, 0.1)',
+                      borderRadius: '10px',
+                      fontSize: '12px',
+                      boxShadow: '0 8px 24px -6px rgba(15, 23, 42, 0.12)',
+                    }}
+                    labelStyle={{ color: '#111318', fontWeight: 700 }}
                   />
-                  <Area type="monotone" dataKey="volume" stroke="#4f46e5" strokeWidth={2.5} fillOpacity={1} fill="url(#volGradient)" />
+                  <Area
+                    type="monotone"
+                    dataKey="volume"
+                    name="Volume (kg)"
+                    stroke={chartAccent}
+                    strokeWidth={2.2}
+                    fillOpacity={1}
+                    fill="url(#volGradient)"
+                  />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          {/* Chart 2: Completion Breakdown Pie */}
-          <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-3">
+          {/* Completion Breakdown */}
+          <div className="surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
             <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Exercise Completion Rate
-              </h3>
-              <p className="text-[11px] text-slate-500">Ratio of fully done vs modified vs skipped</p>
+              <h2 className="text-sm font-bold text-[#111318] tracking-tight">Exercise Completion</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Completed vs. modified vs. skipped</p>
             </div>
 
-            {pieData.length > 0 ? (
-              <div className="h-48 w-full flex items-center justify-center">
+            {pieData.length > 0 && (
+              <div className="h-44 w-full flex items-center justify-center">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={pieData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={45}
-                      outerRadius={70}
-                      paddingAngle={4}
+                      innerRadius={48}
+                      outerRadius={72}
+                      paddingAngle={3}
                       dataKey="value"
                     >
                       {pieData.map((entry, index) => (
@@ -283,50 +298,56 @@ export const Analytics: React.FC<AnalyticsProps> = ({ plan, allPlans }) => {
                       ))}
                     </Pie>
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', fontSize: '11px' }}
+                      contentStyle={{
+                        backgroundColor: '#ffffff',
+                        borderColor: 'rgba(15, 23, 42, 0.1)',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                      }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-            ) : null}
+            )}
 
-            <div className="space-y-1.5 text-xs pt-2 border-t border-slate-100">
+            <div className="space-y-2 text-xs pt-3 border-t border-slate-900/[0.06] tabular-nums">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Completed Fully
+                <span className="flex items-center gap-2 text-slate-600">
+                  <span className="w-2 h-2 rounded-full bg-emerald-600" /> Completed
                 </span>
-                <span className="font-bold text-slate-900">{fullyCompletedCount}</span>
+                <span className="font-mono font-bold text-[#111318]">{fullyCompletedCount}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Partial / Modified
+                <span className="flex items-center gap-2 text-slate-600">
+                  <span className="w-2 h-2 rounded-full bg-amber-600" /> Modified
                 </span>
-                <span className="font-bold text-slate-900">{modifiedCount}</span>
+                <span className="font-mono font-bold text-[#111318]">{modifiedCount}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500" /> Skipped
+                <span className="flex items-center gap-2 text-slate-600">
+                  <span className="w-2 h-2 rounded-full bg-red-600" /> Skipped
                 </span>
-                <span className="font-bold text-slate-900">{skippedCount}</span>
+                <span className="font-mono font-bold text-[#111318]">{skippedCount}</span>
               </div>
             </div>
           </div>
 
-          {/* Chart 3: Exercise Weight Progression Line Chart */}
-          <div className="lg:col-span-3 bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-3">
+          {/* Individual Exercise Mass Trend */}
+          <div className="lg:col-span-3 surface-card rounded-2xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <Dumbbell className="w-4 h-4 text-indigo-600" /> Exercise Strength Progression
-                </h3>
-                <p className="text-[11px] text-slate-500">Track maximum weight lifted for a specific exercise across workouts</p>
+                <h2 className="text-sm font-bold text-[#111318] tracking-tight">
+                  Exercise Mass Progression
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Top logged mass (kg) per session for a specific exercise
+                </p>
               </div>
 
-              {/* Exercise Dropdown */}
               <select
                 value={selectedExerciseName}
                 onChange={(e) => setSelectedExerciseName(e.target.value)}
-                className="bg-white border border-slate-200 rounded px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-600"
+                className="input-pro px-3 py-2 text-xs font-semibold min-w-[220px]"
               >
                 {allExerciseNames.map((name) => (
                   <option key={name} value={name}>
@@ -337,20 +358,34 @@ export const Analytics: React.FC<AnalyticsProps> = ({ plan, allPlans }) => {
             </div>
 
             {exerciseProgressData.length === 0 ? (
-              <div className="p-6 text-center bg-slate-50 rounded border border-slate-200 text-xs text-slate-500">
-                No recorded logs for "{selectedExerciseName}" yet. Complete this exercise in a session to track progress.
+              <div className="p-8 text-center bg-[#f6f6f3] rounded-xl text-xs text-slate-500">
+                No recorded mass logs for “{selectedExerciseName}” yet. Complete this movement in a workout to chart progress.
               </div>
             ) : (
-              <div className="h-60 w-full pt-2">
+              <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={exerciseProgressData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} />
-                    <YAxis stroke="#94a3b8" fontSize={10} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#ecece8" vertical={false} />
+                    <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
+                    <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', fontSize: '11px', color: '#0f172a' }}
+                      contentStyle={{
+                        backgroundColor: '#ffffff',
+                        borderColor: 'rgba(15, 23, 42, 0.1)',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                        boxShadow: '0 8px 24px -6px rgba(15, 23, 42, 0.12)',
+                      }}
                     />
-                    <Line type="monotone" dataKey="maxWeight" name="Max Weight (kg)" stroke="#4f46e5" strokeWidth={2.5} dot={{ r: 4 }} />
+                    <Line
+                      type="monotone"
+                      dataKey="maxWeight"
+                      name="Max Mass (kg)"
+                      stroke={chartAccent}
+                      strokeWidth={2.5}
+                      dot={{ r: 4, fill: chartAccent }}
+                      activeDot={{ r: 6 }}
+                    />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

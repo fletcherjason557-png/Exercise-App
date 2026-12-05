@@ -1,27 +1,37 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Plus, 
-  Trash2, 
-  Edit3, 
-  Save, 
-  Youtube, 
-  Calendar, 
-  FileSpreadsheet, 
-  ExternalLink, 
-  Sparkles, 
-  RotateCcw,
+import {
+  Plus,
+  Trash2,
+  Edit3,
+  Save,
+  Youtube,
+  FileSpreadsheet,
+  ExternalLink,
+  Sparkles,
   MoveUp,
   MoveDown,
-  Check,
   X,
   Dumbbell,
   Home,
-  Zap
 } from 'lucide-react';
-import { WorkoutPlan, WorkoutDay, Exercise, MuscleCategory, WeightUnit, ExerciseSuggestion, WorkoutSession, PlanEnvironment } from '../types';
+import {
+  WorkoutPlan,
+  WorkoutDay,
+  Exercise,
+  MuscleCategory,
+  WeightUnit,
+  ExerciseSuggestion,
+  WorkoutSession,
+  PlanEnvironment,
+} from '../types';
 import { GYMPROLUXE_RESISTANCE_GUIDE } from '../data/defaultPlans';
 import { extractYouTubeId, getYouTubeWatchUrl } from '../utils/youtube';
-import { parseCSVToPlan, saveWorkoutPlan, resetPlanToDefault, getProgressionSuggestions, saveProgressionSuggestions } from '../utils/storage';
+import {
+  parseCSVToPlan,
+  saveWorkoutPlan,
+  getProgressionSuggestions,
+  saveProgressionSuggestions,
+} from '../utils/storage';
 import { generateProgressionSuggestions } from '../utils/progressionEngine';
 import { ProgressionModal } from './ProgressionModal';
 
@@ -55,17 +65,17 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
 
   const isHome = activeEnv === 'home';
 
-  // Keep editingDayId valid when switching between Gym and Home plans
   useEffect(() => {
     const exists = plan.days.some((d) => d.id === editingDayId);
     if (!exists && plan.days[0]) {
       setEditingDayId(plan.days[0].id);
     }
   }, [plan, editingDayId]);
-  
-  // Progression Modal state
+
   const [showProgressionModal, setShowProgressionModal] = useState(false);
-  const [progressionSuggestions, setProgressionSuggestions] = useState<ExerciseSuggestion[]>(() => getProgressionSuggestions());
+  const [progressionSuggestions, setProgressionSuggestions] = useState<ExerciseSuggestion[]>(() =>
+    getProgressionSuggestions()
+  );
 
   // Day Modal State
   const [showDayModal, setShowDayModal] = useState(false);
@@ -77,10 +87,8 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
   const [csvText, setCsvText] = useState('');
   const [csvPlanTitle, setCsvPlanTitle] = useState(isHome ? 'My Custom Home Band Plan' : 'My Custom Gym Plan');
 
-  // Currently selected day object
   const currentDay = plan.days.find((d) => d.id === editingDayId) || plan.days[0];
 
-  // Open Exercise Modal for creating new exercise
   const handleOpenNewExercise = () => {
     setEditingExercise({
       id: `ex-${Date.now()}`,
@@ -99,13 +107,11 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
     setIsNewExercise(true);
   };
 
-  // Open Exercise Modal for editing
   const handleOpenEditExercise = (ex: Exercise) => {
     setEditingExercise({ ...ex });
     setIsNewExercise(false);
   };
 
-  // Save Exercise changes
   const handleSaveExercise = () => {
     if (!editingExercise || !editingExercise.name.trim()) return;
 
@@ -123,69 +129,47 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
         } else {
           newExercises = newExercises.map((e) => (e.id === updatedEx.id ? updatedEx : e));
         }
-        return {
-          ...day,
-          exercises: newExercises,
-        };
+        return { ...day, exercises: newExercises };
       }
       return day;
     });
 
-    const updatedPlan: WorkoutPlan = {
-      ...plan,
-      days: updatedDays,
-    };
-
-    saveWorkoutPlan(updatedPlan);
+    const updatedPlan: WorkoutPlan = { ...plan, days: updatedDays };
+    saveWorkoutPlan(updatedPlan, activeEnv);
     onPlanUpdated(updatedPlan);
     setEditingExercise(null);
   };
 
-  // Delete Exercise
   const handleDeleteExercise = (exId: string) => {
     if (!confirm('Are you sure you want to delete this exercise from the plan?')) return;
 
-    const updatedDays = plan.days.map((day) => {
-      if (day.id === editingDayId) {
-        return {
-          ...day,
-          exercises: day.exercises.filter((e) => e.id !== exId),
-        };
-      }
-      return day;
-    });
+    const updatedDays = plan.days.map((day) =>
+      day.id === editingDayId
+        ? { ...day, exercises: day.exercises.filter((e) => e.id !== exId) }
+        : day
+    );
 
-    const updatedPlan: WorkoutPlan = {
-      ...plan,
-      days: updatedDays,
-    };
-
-    saveWorkoutPlan(updatedPlan);
+    const updatedPlan: WorkoutPlan = { ...plan, days: updatedDays };
+    saveWorkoutPlan(updatedPlan, activeEnv);
     onPlanUpdated(updatedPlan);
   };
 
-  // Move exercise up/down
   const handleMoveExercise = (exIdx: number, direction: 'up' | 'down') => {
     if (!currentDay) return;
     const exercises = [...currentDay.exercises];
     const targetIdx = direction === 'up' ? exIdx - 1 : exIdx + 1;
-
     if (targetIdx < 0 || targetIdx >= exercises.length) return;
 
     const temp = exercises[exIdx];
     exercises[exIdx] = exercises[targetIdx];
     exercises[targetIdx] = temp;
 
-    const updatedDays = plan.days.map((day) =>
-      day.id === editingDayId ? { ...day, exercises } : day
-    );
-
+    const updatedDays = plan.days.map((day) => (day.id === editingDayId ? { ...day, exercises } : day));
     const updatedPlan = { ...plan, days: updatedDays };
-    saveWorkoutPlan(updatedPlan);
+    saveWorkoutPlan(updatedPlan, activeEnv);
     onPlanUpdated(updatedPlan);
   };
 
-  // Day Management
   const handleOpenAddDay = () => {
     setEditingDayObj(null);
     setDayNameInput('');
@@ -205,14 +189,10 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
 
     let updatedDays = [...plan.days];
     if (editingDayObj) {
-      // Edit existing
       updatedDays = updatedDays.map((d) =>
-        d.id === editingDayObj.id
-          ? { ...d, name: dayNameInput, description: dayDescInput }
-          : d
+        d.id === editingDayObj.id ? { ...d, name: dayNameInput, description: dayDescInput } : d
       );
     } else {
-      // Create new
       const newDay: WorkoutDay = {
         id: `day-${Date.now()}`,
         name: dayNameInput,
@@ -224,7 +204,7 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
     }
 
     const updatedPlan = { ...plan, days: updatedDays };
-    saveWorkoutPlan(updatedPlan);
+    saveWorkoutPlan(updatedPlan, activeEnv);
     onPlanUpdated(updatedPlan);
     setShowDayModal(false);
   };
@@ -234,17 +214,15 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
       alert('Your workout plan must contain at least one day.');
       return;
     }
-
     if (!confirm('Delete this entire workout day routine and its exercises?')) return;
 
     const updatedDays = plan.days.filter((d) => d.id !== dayIdToDelete);
     const updatedPlan = { ...plan, days: updatedDays };
-    saveWorkoutPlan(updatedPlan);
+    saveWorkoutPlan(updatedPlan, activeEnv);
     onPlanUpdated(updatedPlan);
     setEditingDayId(updatedDays[0].id);
   };
 
-  // Process CSV Import
   const handleImportCSV = () => {
     if (!csvText.trim()) return;
     const importedPlan = parseCSVToPlan(csvText, csvPlanTitle, activeEnv);
@@ -287,98 +265,88 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
   };
 
   return (
-    <div className="space-y-5 pb-12 text-slate-900">
-      {/* Top Banner & Sub-Tabs */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm text-slate-900 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2 tracking-tight">
-                <Calendar className={`w-5 h-5 ${isHome ? 'text-teal-600' : 'text-indigo-600'}`} /> Plan &amp; Exercise Manager
-              </h2>
-              <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded border ${
-                isHome
-                  ? 'bg-teal-50 text-teal-700 border-teal-200'
-                  : 'bg-indigo-50 text-indigo-700 border-indigo-200'
-              }`}>
-                {isHome ? 'Editing: Gymproluxe All-In-One Home Plan' : 'Editing: Commercial Gym Plan'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isHome
-                ? 'Customize your Gymproluxe All-In-One home routines, attachment setups, target resistance mass (kg/lbs), and YouTube guides.'
-                : 'Customize workout routines, add exercises, update target reps/weight, or set custom YouTube video form links.'}
-            </p>
+    <div className="space-y-6 pb-12 text-[#111318]">
+      {/* Page Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <div className={`text-[11px] font-bold uppercase tracking-[0.12em] ${isHome ? 'text-teal-700' : 'text-blue-700'}`}>
+            {isHome ? 'Gymproluxe All-In-One · Home Plan' : 'Commercial Gym Plan'}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Quick Plan Switch */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
-              <button
-                onClick={() => onSwitchEnv('gym')}
-                className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
-                  activeEnv === 'gym' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Dumbbell className="w-3.5 h-3.5" /> Gym
-              </button>
-              <button
-                onClick={() => onSwitchEnv('home')}
-                className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
-                  activeEnv === 'home' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Home className="w-3.5 h-3.5" /> Home
-              </button>
-            </div>
-
-            {/* Sub Navigation */}
-            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
-              <button
-                onClick={() => setActiveTab('editor')}
-                className={`px-3 py-1 rounded text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  activeTab === 'editor'
-                    ? isHome
-                      ? 'bg-teal-600 text-white shadow-sm'
-                      : 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Dumbbell className="w-3.5 h-3.5" /> Visual Editor
-              </button>
-              <button
-                onClick={() => setActiveTab('csv')}
-                className={`px-3 py-1 rounded text-xs font-bold transition-all flex items-center gap-1.5 ${
-                  activeTab === 'csv'
-                    ? isHome
-                      ? 'bg-teal-600 text-white shadow-sm'
-                      : 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" /> CSV Import
-              </button>
-            </div>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111318]">
+            Plan Manager
+          </h1>
+          <p className="text-sm text-slate-500">
+            Configure workout splits, target sets &amp; mass, attachment setups, and YouTube guides.
+          </p>
         </div>
 
-        {isHome && (
-          <div className="px-3.5 py-2 bg-teal-50/70 border border-teal-200 rounded-lg text-[11px] text-teal-900 flex flex-wrap items-center justify-between gap-2">
-            <span><strong>Gymproluxe All-In-One Kit:</strong> {GYMPROLUXE_RESISTANCE_GUIDE.summary}</span>
+        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+          <div className="flex items-center bg-[#f1f1ed] p-0.5 rounded-lg border border-slate-900/[0.06]">
+            <button
+              onClick={() => onSwitchEnv('gym')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                activeEnv === 'gym'
+                  ? 'bg-white text-[#111318] shadow-xs border border-slate-900/[0.06]'
+                  : 'text-slate-500 hover:text-slate-800 border border-transparent'
+              }`}
+            >
+              <Dumbbell className="w-3.5 h-3.5" /> Gym
+            </button>
+            <button
+              onClick={() => onSwitchEnv('home')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                activeEnv === 'home'
+                  ? 'bg-white text-teal-800 shadow-xs border border-teal-900/[0.1]'
+                  : 'text-slate-500 hover:text-slate-800 border border-transparent'
+              }`}
+            >
+              <Home className="w-3.5 h-3.5" /> Home
+            </button>
           </div>
-        )}
+
+          <div className="flex items-center bg-[#f1f1ed] p-0.5 rounded-lg border border-slate-900/[0.06]">
+            <button
+              onClick={() => setActiveTab('editor')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                activeTab === 'editor'
+                  ? 'bg-[#111318] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-[#111318]'
+              }`}
+            >
+              Visual Editor
+            </button>
+            <button
+              onClick={() => setActiveTab('csv')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                activeTab === 'csv'
+                  ? 'bg-[#111318] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-[#111318]'
+              }`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" /> CSV Import
+            </button>
+          </div>
+        </div>
       </div>
 
+      {isHome && (
+        <div className="px-4 py-3 bg-teal-950/[0.035] border border-teal-900/[0.1] rounded-xl text-xs text-teal-950 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <strong className="font-semibold">All-In-One Kit Reference:</strong> {GYMPROLUXE_RESISTANCE_GUIDE.summary}
+          </span>
+        </div>
+      )}
+
       {activeTab === 'editor' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Sidebar: Workout Days List */}
-          <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm space-y-3">
-            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-              <h3 className="font-bold text-xs text-slate-500 uppercase tracking-widest">Workout Routines</h3>
+          <div className="lg:col-span-4 surface-card rounded-2xl p-4 space-y-3 self-start">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-900/[0.06]">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Workout Days</h2>
               <button
                 id="add-new-routine-day-btn"
                 onClick={handleOpenAddDay}
-                className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[10px] font-bold flex items-center gap-1 transition-colors"
+                className="px-2.5 py-1 bg-[#f6f6f3] hover:bg-slate-200/70 text-[#111318] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
                 title="Add New Routine Day"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Day
@@ -392,23 +360,27 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
                   <div
                     key={day.id}
                     onClick={() => setEditingDayId(day.id)}
-                    className={`p-3 rounded border cursor-pointer transition-all flex items-center justify-between ${
+                    className={`p-3 rounded-xl cursor-pointer transition-all flex items-center justify-between gap-2 border ${
                       isSelected
-                        ? 'bg-indigo-50 border-2 border-indigo-600 text-indigo-950 font-bold'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        ? isHome
+                          ? 'bg-teal-950/[0.04] border-teal-800/30 text-[#111318]'
+                          : 'bg-[#f6f6f3] border-slate-900/20 text-[#111318]'
+                        : 'bg-white border-transparent hover:bg-[#fafaf8] text-slate-700'
                     }`}
                   >
-                    <div className="truncate pr-2">
-                      <div className="text-[10px] text-indigo-600 font-bold">{day.exercises.length} Exercises</div>
-                      <div className="text-xs truncate font-bold">{day.name}</div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">{day.name}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                        {day.exercises.length} exercise{day.exercises.length === 1 ? '' : 's'}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-0.5 shrink-0">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           handleOpenEditDay(day);
                         }}
-                        className="p-1 text-slate-400 hover:text-slate-700 rounded"
+                        className="p-1.5 text-slate-400 hover:text-[#111318] rounded-lg hover:bg-white transition-colors"
                         title="Rename Routine"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -419,7 +391,7 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
                             e.stopPropagation();
                             handleDeleteDay(day.id);
                           }}
-                          className="p-1 text-slate-400 hover:text-red-600 rounded"
+                          className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors"
                           title="Delete Routine"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -432,89 +404,103 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
             </div>
           </div>
 
-          {/* Main Panel: Exercise Cards for Selected Routine Day */}
-          <div className="lg:col-span-3 space-y-4">
-            {currentDay ? (
-              <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          {/* Main Panel: Exercise List */}
+          <div className="lg:col-span-8">
+            {currentDay && (
+              <div className="surface-card rounded-2xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-900/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">{currentDay.name}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">{currentDay.description || 'Custom workout routine'}</p>
+                    <h2 className="text-base font-bold text-[#111318] tracking-tight">{currentDay.name}</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {currentDay.description || 'Custom workout routine'}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2 self-start sm:self-auto">
                     <button
                       id="plan-progression-suggestions-btn"
                       onClick={() => handleOpenProgressions(currentDay.id)}
-                      className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded border border-indigo-200 transition-colors flex items-center gap-1.5"
-                      title="Review progressive strength & stamina exercises"
+                      className="px-3 py-2 bg-white hover:bg-slate-50 text-[#111318] font-semibold text-xs rounded-xl border border-slate-900/[0.12] transition-colors flex items-center gap-1.5"
                     >
-                      <Sparkles className="w-3.5 h-3.5" /> Progressive Suggestions
+                      <Sparkles className={`w-3.5 h-3.5 ${isHome ? 'text-teal-700' : 'text-blue-700'}`} />
+                      <span>Progressions</span>
                     </button>
                     <button
                       id="add-exercise-to-day-btn"
                       onClick={handleOpenNewExercise}
-                      className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded shadow-sm transition-all flex items-center justify-center gap-1.5"
+                      className={`px-3.5 py-2 text-white font-semibold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 ${
+                        isHome ? 'bg-teal-700 hover:bg-teal-800' : 'bg-[#111318] hover:bg-slate-800'
+                      }`}
                     >
-                      <Plus className="w-3.5 h-3.5 stroke-[3]" /> Add Exercise
+                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" /> Add Exercise
                     </button>
                   </div>
                 </div>
 
-                {/* Exercises Table / Cards */}
                 {currentDay.exercises.length === 0 ? (
-                  <div className="p-10 text-center bg-slate-50/50 rounded border border-slate-200">
-                    <Dumbbell className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                    <p className="text-slate-700 text-xs font-semibold">No exercises added to this routine yet.</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Click "Add Exercise" above to start building your workout.</p>
+                  <div className="p-12 text-center">
+                    <Dumbbell className="w-7 h-7 text-slate-300 mx-auto mb-2.5" />
+                    <p className="text-sm font-semibold text-slate-700">No exercises scheduled yet</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Click “Add Exercise” above to start building this day.
+                    </p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="divide-y divide-slate-900/[0.06]">
                     {currentDay.exercises.map((ex, exIdx) => (
                       <div
                         key={ex.id}
-                        className="p-3.5 bg-white border border-slate-200 rounded flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-slate-50/50 transition-colors"
+                        className="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-[#fafaf8] transition-colors"
                       >
-                        <div className="flex items-start gap-3">
-                          <div className="text-slate-400 font-mono text-xs font-bold pt-0.5">#{exIdx + 1}</div>
-                          <div>
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          <span className="font-mono text-xs font-semibold text-slate-400 pt-0.5 w-5 shrink-0 tabular-nums">
+                            {(exIdx + 1).toString().padStart(2, '0')}
+                          </span>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="font-bold text-slate-900 text-sm">{ex.name}</h4>
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                              <h3 className="font-bold text-sm text-[#111318]">{ex.name}</h3>
+                              <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#f1f1ed] text-slate-600">
                                 {ex.category}
                               </span>
                               {ex.equipmentSetup && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-900/[0.08]">
                                   {ex.equipmentSetup}
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-500 font-medium mt-0.5 flex items-center gap-3">
-                              <span>Target: <strong className="text-slate-800">{ex.targetSets} sets × {ex.targetReps} reps</strong></span>
-                              <span>Target Weight: <strong className="text-slate-800">{ex.targetWeight || 0} {ex.weightUnit}</strong></span>
+                            <div className="text-xs text-slate-500 font-mono tabular-nums mt-1 flex items-center gap-3 flex-wrap">
+                              <span>
+                                {ex.targetSets} sets × {ex.targetReps}
+                              </span>
+                              <span className="text-slate-300">&bull;</span>
+                              <span>
+                                Target mass:{' '}
+                                <strong className="text-[#111318]">
+                                  {ex.targetWeight || 0} {ex.weightUnit}
+                                </strong>
+                              </span>
                             </div>
                             {ex.notes && (
-                              <p className="text-[11px] text-slate-400 italic mt-0.5 line-clamp-1">"{ex.notes}"</p>
+                              <p className="text-xs text-slate-400 mt-1 line-clamp-1">{ex.notes}</p>
                             )}
                           </div>
                         </div>
 
-                        {/* Actions */}
-                        <div className="flex items-center gap-1.5 self-end md:self-auto">
+                        <div className="flex items-center gap-1.5 self-end md:self-auto shrink-0">
                           {ex.youtubeUrl && (
                             <button
                               onClick={() => onOpenVideo(ex)}
-                              className="p-1.5 text-red-600 bg-red-50 hover:bg-red-100 rounded border border-red-200 text-xs font-semibold flex items-center gap-1 transition-colors"
+                              className="p-2 text-red-600 bg-white hover:bg-red-50 rounded-lg border border-slate-900/[0.1] hover:border-red-200 transition-colors"
                               title="Watch Video"
                             >
                               <Youtube className="w-3.5 h-3.5" />
                             </button>
                           )}
 
-                          <div className="flex items-center bg-slate-50 border border-slate-200 rounded p-0.5">
+                          <div className="flex items-center bg-[#f6f6f3] border border-slate-900/[0.06] rounded-lg p-0.5">
                             <button
                               onClick={() => handleMoveExercise(exIdx, 'up')}
                               disabled={exIdx === 0}
-                              className="p-1 text-slate-400 hover:text-slate-800 disabled:opacity-30"
+                              className="p-1.5 text-slate-500 hover:text-[#111318] disabled:opacity-25 rounded-md transition-colors"
                               title="Move Up"
                             >
                               <MoveUp className="w-3.5 h-3.5" />
@@ -522,7 +508,7 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
                             <button
                               onClick={() => handleMoveExercise(exIdx, 'down')}
                               disabled={exIdx === currentDay.exercises.length - 1}
-                              className="p-1 text-slate-400 hover:text-slate-800 disabled:opacity-30"
+                              className="p-1.5 text-slate-500 hover:text-[#111318] disabled:opacity-25 rounded-md transition-colors"
                               title="Move Down"
                             >
                               <MoveDown className="w-3.5 h-3.5" />
@@ -531,14 +517,14 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
 
                           <button
                             onClick={() => handleOpenEditExercise(ex)}
-                            className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded text-xs font-semibold flex items-center gap-1 transition-colors"
+                            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-[#111318] border border-slate-900/[0.1] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
                           >
                             <Edit3 className="w-3.5 h-3.5" /> Edit
                           </button>
 
                           <button
                             onClick={() => handleDeleteExercise(ex.id)}
-                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                            className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                             title="Delete Exercise"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -549,60 +535,60 @@ export const PlanEditor: React.FC<PlanEditorProps> = ({
                   </div>
                 )}
               </div>
-            ) : null}
+            )}
           </div>
         </div>
       ) : (
-        /* GOOGLE SHEETS / CSV IMPORT PANEL */
-        <div className="bg-white border border-slate-200 rounded-lg p-6 shadow-sm space-y-5 text-slate-900">
+        /* CSV IMPORT PANEL */
+        <div className="surface-card rounded-2xl p-6 space-y-5">
           <div>
-            <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <FileSpreadsheet className="w-5 h-5 text-indigo-600" /> Import Google Sheet or CSV Workout Plan
-            </h3>
+            <h2 className="text-base font-bold text-[#111318] flex items-center gap-2 tracking-tight">
+              <FileSpreadsheet className="w-4 h-4 text-slate-600" /> Import Spreadsheet / CSV into{' '}
+              {isHome ? 'Home (Gymproluxe)' : 'Gym'} Plan
+            </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Export your Google Sheet as CSV (<strong>File &gt; Download &gt; Comma-separated values .csv</strong>) or paste raw CSV lines below to automatically populate your routines, exercises, and YouTube links!
+              Export your Google Sheet as CSV (<strong>File &gt; Download &gt; .csv</strong>) or paste rows below to populate routines, target mass, and YouTube video links.
             </p>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-4">
             <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">
+              <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                 Plan Title
               </label>
               <input
                 type="text"
                 value={csvPlanTitle}
                 onChange={(e) => setCsvPlanTitle(e.target.value)}
-                className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-semibold"
+                className="w-full input-pro px-3 py-2 text-xs font-semibold"
               />
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">
-                Paste CSV Data
+              <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                CSV Data
               </label>
               <textarea
                 value={csvText}
                 onChange={(e) => setCsvText(e.target.value)}
                 rows={10}
-                className="w-full bg-slate-50 border border-slate-200 rounded p-3 text-xs font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-600"
+                className="w-full input-pro bg-[#f6f6f3] p-3.5 text-xs font-mono text-slate-800 placeholder-slate-400"
                 placeholder={`Day, Exercise Name, Category, Target Sets, Target Reps, Weight, Unit, YouTube Link, Notes
 Day 1, BB Bench press, Chest, 4, 8-10, 60, kg, https://www.youtube.com/watch?v=rT7DgCr-3pg, Retract scapula
-Day 1, Incline DB Bench press, Chest, 3, 10-12, 22, kg, https://www.youtube.com/watch?v=8iPEnn-ltC8, 30 deg incline
-Day 2, Decline leg press, Legs, 4, 10-12, 100, kg, https://www.youtube.com/watch?v=IZxyjW7MPJQ, Control descent`}
+Day 1, Incline DB Bench press, Chest, 3, 10-12, 22, kg, https://www.youtube.com/watch?v=8iPEnn-ltC8, 30 deg incline`}
               />
             </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <p className="text-[11px] text-slate-400">
-                Columns order: Day, Exercise, Category, Sets, Reps, Weight, Unit, YouTube URL, Notes
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="text-xs text-slate-400">
+                Columns: Day, Exercise, Category, Sets, Reps, Weight, Unit, YouTube URL, Notes, Setup
               </p>
               <button
                 id="import-csv-action-btn"
                 onClick={handleImportCSV}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded shadow transition-all flex items-center gap-2"
+                className="px-5 py-2.5 bg-[#111318] hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs transition-all flex items-center gap-2"
               >
-                <FileSpreadsheet className="w-4 h-4" /> Load Plan from CSV
+                <FileSpreadsheet className="w-4 h-4" /> Import Plan
               </button>
             </div>
           </div>
@@ -611,44 +597,45 @@ Day 2, Decline leg press, Legs, 4, 10-12, 100, kg, https://www.youtube.com/watch
 
       {/* EXERCISE EDIT / CREATE MODAL */}
       {editingExercise && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Dumbbell className="w-5 h-5 text-indigo-600" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4">
+          <div className="surface-modal rounded-2xl max-w-xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-900/[0.07]">
+              <h3 className="text-base font-bold text-[#111318] tracking-tight">
                 {isNewExercise ? 'Add New Exercise' : 'Edit Exercise'}
               </h3>
               <button
                 onClick={() => setEditingExercise(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3.5 text-xs">
+            <div className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
+                <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
                   Exercise Name *
                 </label>
                 <input
                   type="text"
                   value={editingExercise.name}
                   onChange={(e) => setEditingExercise({ ...editingExercise, name: e.target.value })}
-                  placeholder="e.g. Incline Dumbbell Bench Press"
-                  className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-bold"
+                  placeholder="e.g. Band & Bar Bench Press"
+                  className="w-full input-pro px-3 py-2 text-xs font-semibold"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
-                    Muscle Category
+                  <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
+                    Muscle Group
                   </label>
                   <select
                     value={editingExercise.category}
-                    onChange={(e) => setEditingExercise({ ...editingExercise, category: e.target.value as MuscleCategory })}
-                    className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-medium"
+                    onChange={(e) =>
+                      setEditingExercise({ ...editingExercise, category: e.target.value as MuscleCategory })
+                    }
+                    className="w-full input-pro px-3 py-2 text-xs font-medium"
                   >
                     <option value="Chest">Chest</option>
                     <option value="Back">Back</option>
@@ -663,21 +650,23 @@ Day 2, Decline leg press, Legs, 4, 10-12, 100, kg, https://www.youtube.com/watch
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
+                  <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
                     Target Sets
                   </label>
                   <input
                     type="number"
                     value={editingExercise.targetSets}
-                    onChange={(e) => setEditingExercise({ ...editingExercise, targetSets: parseInt(e.target.value, 10) || 1 })}
-                    className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-bold"
+                    onChange={(e) =>
+                      setEditingExercise({ ...editingExercise, targetSets: parseInt(e.target.value, 10) || 1 })
+                    }
+                    className="w-full input-pro px-3 py-2 text-xs font-mono font-bold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
+                  <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
                     Target Reps
                   </label>
                   <input
@@ -685,30 +674,34 @@ Day 2, Decline leg press, Legs, 4, 10-12, 100, kg, https://www.youtube.com/watch
                     value={editingExercise.targetReps}
                     onChange={(e) => setEditingExercise({ ...editingExercise, targetReps: e.target.value })}
                     placeholder="8 - 12"
-                    className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-bold"
+                    className="w-full input-pro px-3 py-2 text-xs font-mono font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
-                    Target Weight
+                  <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
+                    Target Mass
                   </label>
                   <input
                     type="number"
                     value={editingExercise.targetWeight || 0}
-                    onChange={(e) => setEditingExercise({ ...editingExercise, targetWeight: parseFloat(e.target.value) || 0 })}
-                    className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-bold"
+                    onChange={(e) =>
+                      setEditingExercise({ ...editingExercise, targetWeight: parseFloat(e.target.value) || 0 })
+                    }
+                    className="w-full input-pro px-3 py-2 text-xs font-mono font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
+                  <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
                     Unit
                   </label>
                   <select
                     value={editingExercise.weightUnit}
-                    onChange={(e) => setEditingExercise({ ...editingExercise, weightUnit: e.target.value as WeightUnit })}
-                    className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-medium"
+                    onChange={(e) =>
+                      setEditingExercise({ ...editingExercise, weightUnit: e.target.value as WeightUnit })
+                    }
+                    className="w-full input-pro px-3 py-2 text-xs font-medium"
                   >
                     <option value="kg">kg</option>
                     <option value="lbs">lbs</option>
@@ -717,27 +710,31 @@ Day 2, Decline leg press, Legs, 4, 10-12, 100, kg, https://www.youtube.com/watch
               </div>
 
               <div>
-                <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
+                <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
                   Equipment / Attachment Setup (Optional)
                 </label>
                 <input
                   type="text"
                   value={editingExercise.equipmentSetup || ''}
-                  onChange={(e) => setEditingExercise({ ...editingExercise, equipmentSetup: e.target.value || undefined })}
-                  placeholder={isHome ? 'e.g. Bar + Belt Tubes, Door Anchor + HIIT Bands + Handles' : 'e.g. Barbell, Cable Machine, Dumbbells'}
-                  className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-medium"
+                  onChange={(e) =>
+                    setEditingExercise({ ...editingExercise, equipmentSetup: e.target.value || undefined })
+                  }
+                  placeholder={
+                    isHome ? 'e.g. Bar + Belt Tubes, Door Anchor + HIIT Bands + Handles' : 'e.g. Barbell, Cable Machine'
+                  }
+                  className="w-full input-pro px-3 py-2 text-xs font-medium"
                 />
                 {isHome && (
-                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  <div className="flex flex-wrap gap-1.5 mt-2">
                     {HOME_SETUP_PRESETS.map((preset) => (
                       <button
                         key={preset}
                         type="button"
                         onClick={() => setEditingExercise({ ...editingExercise, equipmentSetup: preset })}
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded border transition-colors ${
+                        className={`text-[11px] font-semibold px-2.5 py-1 rounded-md border transition-colors ${
                           editingExercise.equipmentSetup === preset
-                            ? 'bg-teal-600 text-white border-teal-600'
-                            : 'bg-teal-50/70 text-teal-800 border-teal-200 hover:bg-teal-100'
+                            ? 'bg-teal-700 text-white border-teal-700'
+                            : 'bg-[#f6f6f3] text-slate-700 border-slate-900/[0.08] hover:bg-slate-200/70'
                         }`}
                       >
                         {preset}
@@ -748,57 +745,55 @@ Day 2, Decline leg press, Legs, 4, 10-12, 100, kg, https://www.youtube.com/watch
               </div>
 
               <div>
-                <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1 flex items-center justify-between">
+                <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5 flex items-center justify-between">
                   <span>YouTube Video URL or ID</span>
                   {editingExercise.youtubeUrl && (
                     <a
                       href={getYouTubeWatchUrl(editingExercise.youtubeUrl)}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-red-600 hover:underline flex items-center gap-1 font-normal"
+                      className="text-red-600 hover:underline flex items-center gap-1 font-semibold normal-case tracking-normal"
                     >
-                      Test Video <ExternalLink className="w-3 h-3" />
+                      Open Link <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                 </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={editingExercise.youtubeUrl}
-                    onChange={(e) => setEditingExercise({ ...editingExercise, youtubeUrl: e.target.value })}
-                    placeholder="https://www.youtube.com/watch?v=..."
-                    className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-mono"
-                  />
-                </div>
+                <input
+                  type="text"
+                  value={editingExercise.youtubeUrl}
+                  onChange={(e) => setEditingExercise({ ...editingExercise, youtubeUrl: e.target.value })}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className="w-full input-pro px-3 py-2 text-xs font-mono"
+                />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
-                  Form Notes & Technique Tips
+                <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
+                  Form Notes &amp; Setup Cues
                 </label>
                 <textarea
                   value={editingExercise.notes || ''}
                   onChange={(e) => setEditingExercise({ ...editingExercise, notes: e.target.value })}
                   rows={3}
-                  placeholder="Key form cues e.g., 'Keep elbows tucked 45 degrees, drive through feet.'"
-                  className="w-full bg-white border border-slate-200 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-600"
+                  placeholder="Key cues e.g., 'Keep elbows tucked 45 degrees, control 2-second lowering.'"
+                  className="w-full input-pro p-2.5 text-xs"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-900/[0.07]">
               <button
                 onClick={() => setEditingExercise(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded"
+                className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl border border-slate-900/[0.1]"
               >
                 Cancel
               </button>
               <button
                 id="save-exercise-modal-btn"
                 onClick={handleSaveExercise}
-                className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs rounded shadow-sm flex items-center gap-1.5"
+                className="px-5 py-2 bg-[#111318] hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs flex items-center gap-1.5"
               >
-                <Save className="w-4 h-4" /> Save Exercise
+                <Save className="w-3.5 h-3.5" /> Save Exercise
               </button>
             </div>
           </div>
@@ -807,52 +802,60 @@ Day 2, Decline leg press, Legs, 4, 10-12, 100, kg, https://www.youtube.com/watch
 
       {/* DAY MODAL */}
       {showDayModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4 text-slate-900">
-            <h3 className="text-base font-bold text-slate-900">
-              {editingDayObj ? 'Rename Routine Day' : 'Add New Workout Routine'}
-            </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4">
+          <div className="surface-modal rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#111318] tracking-tight">
+                {editingDayObj ? 'Rename Workout Day' : 'Add Workout Day'}
+              </h3>
+              <button
+                onClick={() => setShowDayModal(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-800 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
+                <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
                   Routine Title *
                 </label>
                 <input
                   type="text"
                   value={dayNameInput}
                   onChange={(e) => setDayNameInput(e.target.value)}
-                  placeholder="e.g. Day 5: Arms & Abs"
-                  className="w-full bg-white border border-slate-200 rounded px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 font-bold"
+                  placeholder="e.g. DAY 4: Upper Hypertrophy"
+                  className="w-full input-pro px-3 py-2 text-xs font-semibold"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-500 uppercase tracking-widest text-[10px] mb-1">
+                <label className="block font-bold text-slate-500 uppercase tracking-wider text-[11px] mb-1.5">
                   Description
                 </label>
                 <textarea
                   value={dayDescInput}
                   onChange={(e) => setDayDescInput(e.target.value)}
                   rows={2}
-                  placeholder="e.g. High intensity bicep and tricep supersets."
-                  className="w-full bg-white border border-slate-200 rounded p-2.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-600"
+                  placeholder="e.g. Focus on upper back, delts, and arms."
+                  className="w-full input-pro p-2.5 text-xs"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-900/[0.07]">
               <button
                 onClick={() => setShowDayModal(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded"
+                className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl border border-slate-900/[0.1]"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveDay}
-                className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs rounded shadow-sm"
+                className="px-5 py-2 bg-[#111318] hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs"
               >
-                Save Routine
+                Save Day
               </button>
             </div>
           </div>
