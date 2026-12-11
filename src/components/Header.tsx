@@ -178,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
   ];
 
   return (
-    <header className="bg-white/85 backdrop-blur-md border-b border-slate-900/[0.08] text-[#111318] sticky top-0 z-40">
+    <header className="bg-white/85 backdrop-blur-md border-b border-slate-900/[0.08] text-[#111318] sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-3">
           {/* Left: Brand Lockup & Environment Switcher */}
